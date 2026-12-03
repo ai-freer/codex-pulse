@@ -4,6 +4,16 @@
 
 Codex Pulse 是 Codex 桌面版的非官方 macOS 用量浮层。状态条展示回复速度、上下文占用和缓存命中率。点击后展开详情卡片，用条形图展示当前上下文（新增、写缓存、缓存命中、剩余）、本轮耗时、本步和本轮输出（思考与正文）、会话累计输入输出，以及额度和重置倒计时。
 
+## 界面预览
+
+点击状态条打开总览，点击 **Details** 查看完整详情，再点状态条即可收回到默认的单条日常态。
+
+| 总览 | 完整详情 | 单条状态（日常默认） |
+| :---: | :---: | :---: |
+| <img src="preview-overview.png" width="292" alt="总览卡片展示回复速度、上下文、缓存和额度"> | <img src="preview-details.png" width="292" alt="完整详情展示耗时、token 用量和会话累计"> | <img src="preview-compact.png" width="225" alt="单条状态显示回复速度、上下文占用和缓存命中率"> |
+
+*图中为示例数据。*
+
 ## 安装
 
 在 macOS 14 或更新版本上，从 [GitHub Releases](https://github.com/ai-freer/codex-pulse/releases/latest) 下载通用版 **.pkg**，双击并按安装器提示继续。安装器会为当前用户安装 Pulse 和启动联动。打开 Codex 即可看到浮窗。安装包内含 Apple 芯片和 Intel 两种架构的程序，无需开发工具。

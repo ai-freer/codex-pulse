@@ -4,6 +4,16 @@ English · [简体中文](README.zh-CN.md)
 
 Codex Pulse is a small, unofficial macOS overlay for the Codex desktop app. The strip shows reply speed, context use, and prompt-cache hit rate. Click it for a details card with bar charts: current context (new, cache write, cached, left), turn latency, step and turn output (thinking vs. text), session input and output totals, and usage limits with reset countdowns.
 
+## Preview
+
+Click the strip for an overview, select **Details** for the full breakdown, then click the strip again to return to its default compact state.
+
+| Overview | Full details | Compact strip (default) |
+| :---: | :---: | :---: |
+| <img src="preview-overview.png" width="292" alt="Overview of reply speed, context, cache, and usage limits"> | <img src="preview-details.png" width="292" alt="Full breakdown of latency, token counts, and session totals"> | <img src="preview-compact.png" width="225" alt="Single-line strip showing reply speed, context use, and cache hit rate"> |
+
+*Shown with sample data.*
+
 ## Install
 
 On macOS 14 or later, download the universal **.pkg** from [GitHub Releases](https://github.com/ai-freer/codex-pulse/releases/latest). Double-click it and follow Installer. It installs Pulse and sets up automatic launch for the current user. Open Codex to see the overlay. The package includes binaries for Apple silicon and Intel and requires no developer tools.
