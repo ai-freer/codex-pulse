@@ -181,6 +181,8 @@ final class Controller: NSObject, NSApplicationDelegate {
       }
     }
     let nc = NSWorkspace.shared.notificationCenter
+    nc.addObserver(self, selector: #selector(hostTerminated(_:)),
+                   name: NSWorkspace.didTerminateApplicationNotification, object: nil)
     for name in [
       NSWorkspace.didActivateApplicationNotification, NSWorkspace.activeSpaceDidChangeNotification,
       NSWorkspace.didWakeNotification,
@@ -192,6 +194,14 @@ final class Controller: NSObject, NSApplicationDelegate {
       name: NSApplication.didChangeScreenParametersNotification, object: nil)
     focusChanged()
   }
+  @objc func hostTerminated(_ notification: Notification) {
+    guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+          app.bundleIdentifier == "com.openai.codex" else { return }
+    let otherHostIsRunning = NSRunningApplication.runningApplications(withBundleIdentifier: "com.openai.codex")
+      .contains { $0.processIdentifier != app.processIdentifier && !$0.isTerminated }
+    if !otherHostIsRunning { NSApp.terminate(nil) }
+  }
+
   @objc func focusChanged() {
     timer?.invalidate()
     timer = nil
