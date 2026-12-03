@@ -6,7 +6,13 @@ Codex Pulse is a small, unofficial macOS overlay for the Codex desktop app. The 
 
 ## Install
 
-You need macOS 14 or later, the Codex desktop app, and Xcode Command Line Tools. If the tools are missing, run `xcode-select --install` in Terminal and finish Apple's setup.
+On macOS 14 or later, download the universal **.pkg** from [GitHub Releases](https://github.com/ai-freer/codex-pulse/releases/latest). Double-click it and follow Installer. It installs Pulse and sets up automatic launch for the current user. Open Codex to see the overlay. The package includes binaries for Apple silicon and Intel and requires no developer tools.
+
+Version 0.1.0 is unsigned and has not been notarized by Apple. Gatekeeper may ask for approval on first install. [Apple’s guide to opening downloaded software](https://support.apple.com/en-us/102445)
+
+### Build from source
+
+For a source install, you need Xcode Command Line Tools. If they are missing, run `xcode-select --install` and finish Apple's setup.
 
 ```sh
 git clone https://github.com/ai-freer/codex-pulse.git && ./codex-pulse/install.sh
@@ -20,7 +26,7 @@ If macOS blocks the launcher, check **System Settings → General → Login Item
 
 ### Update or uninstall
 
-From your clone, run `git pull && ./install.sh` to update, or `./install.sh --uninstall` to stop the installed launcher and remove the app and login item. Uninstall preserves Pulse preferences.
+To update a package installation, run the newer release package. From a source clone, run `git pull && ./install.sh` to update, or `./install.sh --uninstall` to stop the installed launcher and remove the app and login item. Uninstall preserves Pulse preferences.
 
 ## Use the overlay
 

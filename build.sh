@@ -9,8 +9,22 @@ mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Helpers" "$bundle/Contents/R
 cp Info.plist "$bundle/Contents/Info.plist"
 cp AppIcon.icns "$bundle/Contents/Resources/AppIcon.icns"
 export MACOSX_DEPLOYMENT_TARGET=14.0
-swiftc -O -swift-version 5 *.swift -o "$bundle/Contents/MacOS/CodexPulse"
-swiftc -O -swift-version 5 Launcher/main.swift -o "$bundle/Contents/Helpers/CodexPulseLauncher"
+compile() {
+  local executable=$1
+  shift
+  if [[ $universal == 1 ]]; then
+    for arch in arm64 x86_64; do
+      swiftc -O -swift-version 5 -target "$arch-apple-macos$MACOSX_DEPLOYMENT_TARGET" "$@" -o "$staging/$arch"
+    done
+    lipo -create "$staging/arm64" "$staging/x86_64" -output "$executable"
+  else
+    swiftc -O -swift-version 5 "$@" -o "$executable"
+  fi
+}
+universal=0
+if [[ ${2:-} == --universal ]]; then universal=1; fi
+compile "$bundle/Contents/MacOS/CodexPulse" *.swift
+compile "$bundle/Contents/Helpers/CodexPulseLauncher" Launcher/main.swift
 codesign --force --sign - "$bundle/Contents/Helpers/CodexPulseLauncher"
 codesign --force --sign - "$bundle"
 codesign --verify --deep --strict "$bundle"

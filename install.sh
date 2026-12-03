@@ -2,7 +2,7 @@
 set -euo pipefail
 
 case "${1:-}" in
-  ""|--uninstall) ;;
+  ""|--uninstall|--from-package) ;;
   *) echo "Usage: $0 [--uninstall]" >&2; exit 2 ;;
 esac
 if [[ $(uname -s) != Darwin || $(id -u) == 0 ]]; then
@@ -58,7 +58,7 @@ if [[ $(sw_vers -productVersion | cut -d. -f1) -lt 14 ]]; then
   echo "Codex Pulse requires macOS 14 or later." >&2
   exit 1
 fi
-if ! xcrun --find swiftc >/dev/null 2>&1; then
+if [[ ${1:-} != --from-package ]] && ! xcrun --find swiftc >/dev/null 2>&1; then
   xcode-select --install
   echo "Finish installing the Xcode Command Line Tools, then run this installer again." >&2
   exit 1
@@ -67,7 +67,12 @@ launchctl print "$domain" >/dev/null
 
 mkdir -p "$HOME/Applications"
 staging=$(mktemp -d "$HOME/Applications/.codex-pulse.XXXXXX")
-"$project_dir/build.sh" "$staging"
+if [[ ${1:-} == --from-package ]]; then
+  ditto -x -k "$project_dir/Pulse.zip" "$staging"
+  codesign --verify --deep --strict "$staging/Codex Pulse.app"
+else
+  "$project_dir/build.sh" "$staging"
+fi
 
 new_plist="$staging/launcher.plist"
 plutil -create xml1 "$new_plist"
