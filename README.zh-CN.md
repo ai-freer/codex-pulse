@@ -1,0 +1,36 @@
+# Codex Pulse
+
+[English](README.md) · 简体中文
+
+Codex Pulse 是 Codex 桌面版的非官方 macOS 用量浮层。状态条展示回复速度、上下文占用和缓存命中率。点击后可查看聊天标题、token 用量、最近一次请求的缓存命中率和可用额度。
+
+## 安装
+
+需要 macOS 14 或更新版本、Codex 桌面版和 Xcode Command Line Tools。如果还没装开发工具，在终端运行 `xcode-select --install` 并完成系统安装。
+
+```sh
+git clone https://github.com/ai-freer/codex-pulse.git && ./codex-pulse/install.sh
+```
+
+脚本在本机编译 Pulse，将应用安装到 `~/Applications`，并配置用户级 LaunchAgent。登录后，一个小型助手接收 macOS 的应用启动通知。Codex 打开时，助手启动 Pulse。安装时如果 Codex 已打开，Pulse 会立即启动。用 ⌘Q 退出最后一个 Codex 实例时，Pulse 自动退出。关闭或最小化窗口后，Pulse 仍可随窗口恢复。安装无需管理员权限，也无需手动设置快捷指令。
+
+**辅助功能权限可选。** 在 Pulse 的菜单栏菜单里选择 **Enable Split Chat Focus…**，然后到 **系统设置 → 隐私与安全性 → 辅助功能** 启用 **Codex Pulse**。授权后可识别分屏的焦点，并立即响应窗口最小化和恢复。使用默认权限即可显示主聊天浮层。如果更新后系统再次提示授权，请选择 `~/Applications` 中的 Pulse。 [Apple 辅助功能设置说明](https://support.apple.com/zh-cn/guide/mac-help/mh43185/mac)
+
+如果启动助手被系统拦截，请检查 **系统设置 → 通用 → 登录项与扩展 → 允许在后台**。如果之前单独做过启动 Pulse 的快捷指令，请在使用安装脚本前停用它，避免触发重叠。
+
+### 更新或卸载
+
+在克隆的目录里运行 `git pull && ./install.sh` 更新。运行 `./install.sh --uninstall` 可停止已安装的启动助手并移除应用和登录项。卸载保留 Pulse 的偏好设置。
+
+## 使用浮层
+
+- 点击状态条展开或收起详情。界面使用英文。
+- 拖动状态条可固定在屏幕上的任意位置。点击 **↘** 可立即吸附到 Codex 窗口右下角并恢复自动定位。Codex 在前台时，自动模式约每五分钟校准一次位置。
+- **tok/s** 估算最近一条已完成回复的生成速度。**Ctx** 取最近一次请求的输入 token 数与上下文窗口之比。**Cache** 为当前聊天累计输入 token 中从缓存读取的比例。缺少数据时显示 **—**。
+- **Waiting** 表示暂时无法识别当前聊天。可在单个 Codex 窗口里切换聊天以刷新选择。分屏显示 **Side** 但无数据时，表示当前侧边聊天尚未匹配到唯一记录。
+
+## 本地数据与开发
+
+Pulse 读取本机的 Codex 导航日志、会话索引和 JSONL 记录。用量数据留在本机。Codex 切到后台时，浮层停止轮询。Codex 更新内部日志或数据库格式后，可能影响聊天识别。
+
+开发时可用 `./build.sh` 编译，再运行 `open -g "build/Codex Pulse.app"` 直接启动。

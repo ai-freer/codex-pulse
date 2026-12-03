@@ -1,20 +1,36 @@
 # Codex Pulse
-Codex 桌面版的 macOS 本地用量浮层。打开 Codex 时，窗口右下角显示最近回复的速度、Context 和累计缓存命中率。点击状态条展开，再点收起。拖动状态条可保存相对于窗口的位置。菜单栏的波形图标可恢复右下角默认位置或退出应用。面板和菜单使用英文。
 
-## 运行
-在本目录运行以下命令，需要 macOS 和 Xcode Command Line Tools。
+English · [简体中文](README.zh-CN.md)
+
+Codex Pulse is a small, unofficial macOS overlay for the Codex desktop app. The strip shows reply speed, context use, and prompt-cache hit rate. Click it for the chat title, token counts, last-request cache rate, and available usage limits.
+
+## Install
+
+You need macOS 14 or later, the Codex desktop app, and Xcode Command Line Tools. If the tools are missing, run `xcode-select --install` in Terminal and finish Apple's setup.
 
 ```sh
-./build.sh
-open -g "build/Codex Pulse.app"
+git clone https://github.com/ai-freer/codex-pulse.git && ./codex-pulse/install.sh
 ```
 
-## 指标和资源
-- **tok/s** 使用最近一个已完成 AgentMessage 的可见输出 token 数除以该消息的起止时间差。短于 0.5 秒或缺字段显示 —。首 token 延迟来自最近完成轮次。
-- **Ctx** 使用最近请求的输入 token 数除以该记录的模型窗口。压缩后等待新记录更新。
-- **Cache** 使用会话累计缓存读取的输入 token 除以累计输入 token。面板另列最近一次命中率。额度按日志实际返回的窗口展示。
-- 单个可见窗口通过当前 Codex 主进程本地导航日志识别所选聊天，从本地 SQLite 索引找到会话 JSONL。多窗口或暂时缺少有效路由时显示 Recent，面板列出数据对应的聊天。桌面日志属于内部格式，客户端更新后可能需要适配。
-- 前台约每 60 秒重新定位。切换应用、恢复窗口或拖动后立即校准。有辅助功能权限时接收最小化和恢复事件；无权限也可使用。约每 1.5 秒单独查询已知窗口的可见状态及新增指标。切到其他 App 时隐藏浮层并停止轮询。聊天日志增量读取，仅数据或位置变化时更新界面。
+The script builds Pulse locally and installs it in `~/Applications`. It sets up a per-user LaunchAgent that starts an idle helper at login. The helper receives macOS application launch notifications and opens Pulse when Codex launches. If Codex is already open, Pulse starts right away. Pulse quits when the last Codex instance exits with ⌘Q. Closing or minimizing a window leaves the app ready to show the overlay again. Installation requires no administrator access or manual Shortcut setup.
 
-## 源码
-`main.swift` 管理状态条、详情面板和前后台切换。`Placement.swift` 定位桌面窗口并检查可见状态。`DesktopRoute.swift` 识别当前聊天。`Metrics.swift` 读取会话与计算指标。
+**Optional Accessibility permission.** In the Pulse menu bar menu, choose **Enable Split Chat Focus…**, then enable **Codex Pulse** in **System Settings → Privacy & Security → Accessibility**. This enables focused split-chat detection and immediate minimize and restore updates. The main-chat overlay works with the default permissions. If macOS asks again after an update, approve the installed app in `~/Applications`. [Apple's Accessibility settings guide](https://support.apple.com/guide/mac-help/allow-accessibility-apps-to-access-your-mac-mh43185/mac)
+
+If macOS blocks the launcher, check **System Settings → General → Login Items & Extensions → Allow in the Background**. If you previously set up a separate Shortcut to launch Pulse, disable it before using the installer to avoid overlapping triggers.
+
+### Update or uninstall
+
+From your clone, run `git pull && ./install.sh` to update, or `./install.sh --uninstall` to stop the installed launcher and remove the app and login item. Uninstall preserves Pulse preferences.
+
+## Use the overlay
+
+- Click the strip to toggle details. The interface uses English.
+- Drag it to a fixed screen position. Click **↘** to snap it to the lower-right corner of the Codex window and resume automatic alignment. Automatic mode checks position about every five minutes while Codex is active.
+- **tok/s** estimates the generation speed of the latest completed reply. **Ctx** uses the latest request's input tokens and context window. **Cache** is the session's cumulative cached-input share. Missing metrics show **—**.
+- **Waiting** means Pulse cannot identify the current chat. Switch between chats in a single Codex window to refresh the selection. **Side** with blank metrics means a split chat could not be matched uniquely.
+
+## Local data and development
+
+Pulse reads Codex's local navigation logs, session index, and JSONL records. Metrics stay on your Mac. The overlay stops polling when Codex is in the background. Releases of Codex can change its internal log or database format and affect chat detection.
+
+To run a development build directly, use `./build.sh` and `open -g "build/Codex Pulse.app"`.
