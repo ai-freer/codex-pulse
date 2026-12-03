@@ -66,10 +66,12 @@ final class DesktopRoute {
           let route = String(decoding: line, as: UTF8.self).split(separator: " ").first {
             $0.hasPrefix("ownerRoutePath=")
           }
-          let prefix = "ownerRoutePath=/local/"
           threadID = route.flatMap { token in
-            guard token.hasPrefix(prefix) else { return nil }
-            return UUID(uuidString: String(token.dropFirst(prefix.count)))?.uuidString.lowercased()
+            let raw = token.dropFirst("ownerRoutePath=".count)
+            guard raw.hasPrefix("/local/"), let route = URLComponents(string: String(raw)),
+              route.queryItems?.contains(where: { $0.name == "hostId" && $0.value != "local" }) != true
+            else { return nil }
+            return UUID(uuidString: String(route.path.dropFirst("/local/".count)))?.uuidString.lowercased()
           }
         }
         partial.removeSubrange(...newline)

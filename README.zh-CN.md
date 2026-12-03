@@ -2,7 +2,7 @@
 
 [English](README.md) · 简体中文
 
-Codex Pulse 是 Codex 桌面版的非官方 macOS 用量浮层。状态条展示回复速度、上下文占用和缓存命中率。点击后可查看聊天标题、token 用量、最近一次请求的缓存命中率和可用额度。
+Codex Pulse 是 Codex 桌面版的非官方 macOS 用量浮层。状态条展示回复速度、上下文占用和缓存命中率。点击后展开详情卡片，用条形图展示当前上下文（新增、写缓存、缓存命中、剩余）、本轮耗时、本步和本轮输出（思考与正文）、会话累计输入输出，以及额度和重置倒计时。
 
 ## 安装
 
@@ -33,4 +33,8 @@ git clone https://github.com/ai-freer/codex-pulse.git && ./codex-pulse/install.s
 
 Pulse 读取本机的 Codex 导航日志、会话索引和 JSONL 记录。用量数据留在本机。Codex 切到后台时，浮层停止轮询。Codex 更新内部日志或数据库格式后，可能影响聊天识别。
 
-开发时可用 `./build.sh` 编译，再运行 `open -g "build/Codex Pulse.app"` 直接启动。
+开发时可用 `./build.sh` 编译，再运行 `open -g "build/Codex Pulse.app"` 直接启动。应用图标由 `Icon/make.swift` 绘制，在项目目录运行 `swift Icon/make.swift` 可重新生成 `AppIcon.icns`。
+
+## 许可证
+
+Codex Pulse 采用 [MIT 许可证](LICENSE)。

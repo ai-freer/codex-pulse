@@ -5,8 +5,9 @@ output=${1:-build}
 staging=$(mktemp -d)
 trap '/bin/rm -r "$staging"' EXIT
 bundle="$staging/Codex Pulse.app"
-mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Helpers"
+mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Helpers" "$bundle/Contents/Resources"
 cp Info.plist "$bundle/Contents/Info.plist"
+cp AppIcon.icns "$bundle/Contents/Resources/AppIcon.icns"
 export MACOSX_DEPLOYMENT_TARGET=14.0
 swiftc -O -swift-version 5 *.swift -o "$bundle/Contents/MacOS/CodexPulse"
 swiftc -O -swift-version 5 Launcher/main.swift -o "$bundle/Contents/Helpers/CodexPulseLauncher"

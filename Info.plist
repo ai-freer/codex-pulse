@@ -3,6 +3,7 @@
 <key>CFBundleIdentifier</key><string>local.danielpan.codex-pulse</string>
 <key>CFBundleName</key><string>Codex Pulse</string>
 <key>CFBundleExecutable</key><string>CodexPulse</string>
+<key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>CFBundleShortVersionString</key><string>0.1.0</string>

@@ -2,7 +2,7 @@
 
 English · [简体中文](README.zh-CN.md)
 
-Codex Pulse is a small, unofficial macOS overlay for the Codex desktop app. The strip shows reply speed, context use, and prompt-cache hit rate. Click it for the chat title, token counts, last-request cache rate, and available usage limits.
+Codex Pulse is a small, unofficial macOS overlay for the Codex desktop app. The strip shows reply speed, context use, and prompt-cache hit rate. Click it for a details card with bar charts: current context (new, cache write, cached, left), turn latency, step and turn output (thinking vs. text), session input and output totals, and usage limits with reset countdowns.
 
 ## Install
 
@@ -33,4 +33,8 @@ From your clone, run `git pull && ./install.sh` to update, or `./install.sh --un
 
 Pulse reads Codex's local navigation logs, session index, and JSONL records. Metrics stay on your Mac. The overlay stops polling when Codex is in the background. Releases of Codex can change its internal log or database format and affect chat detection.
 
-To run a development build directly, use `./build.sh` and `open -g "build/Codex Pulse.app"`.
+To run a development build directly, use `./build.sh` and `open -g "build/Codex Pulse.app"`. The app icon is drawn by `Icon/make.swift`; run `swift Icon/make.swift` from the project folder to regenerate `AppIcon.icns`.
+
+## License
+
+Codex Pulse is licensed under the [MIT License](LICENSE).

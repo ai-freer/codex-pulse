@@ -9,8 +9,12 @@ final class Display: ObservableObject {
   @Published var usage = Usage()
   @Published var title = ""
   @Published var source = "Connecting"
-  @Published var expanded = false
+  @Published var expanded = false {
+    didSet { if !expanded { detailed = false } }
+  }
+  @Published var detailed = false
   var toggle: () -> Void = {}
+  var toggleDetails: () -> Void = {}
   var snap: () -> Void = {}
   var dragBegan: () -> Void = {}
   var dragEnded: () -> Void = {}
@@ -22,30 +26,9 @@ struct Meter: View {
     let u = data.usage
     VStack(alignment: .trailing, spacing: 3) {
       if data.expanded {
-        VStack(alignment: .leading, spacing: 9) {
-          HStack {
-            Text("Codex Pulse").fontWeight(.semibold)
-            Spacer()
-            Text(data.source).foregroundStyle(.secondary)
-          }
-          Text(data.title.isEmpty ? "Waiting for usage" : data.title).lineLimit(1).truncationMode(
-            .tail)
-          Divider()
-          row("Reply speed", u.speed.map { String(format: "%.1f tok/s", $0) } ?? "—")
-          row(
-            "Last turn · first token",
-            u.ttft.map { String(format: "%.2f s", Double($0) / 1000) } ?? "—")
-          row("Input / context window", count(u.input) + " / " + count(u.window))
-          row("Context remaining", count(u.window.flatMap { w in u.input.map { max(0, w - $0) } }))
-          row("Cached / input", count(u.cached) + " / " + count(u.input))
-          row("Cache · last / overall", pct(u.stepCache) + " / " + pct(u.cache))
-          row("Total input / output", count(u.totalIn) + " / " + count(u.totalOut))
-          if !u.limits.isEmpty {
-            Divider()
-            Text(u.limits.joined(separator: "   ·   ")).foregroundStyle(.secondary)
-          }
-        }.font(.system(size: 12)).padding(13).frame(width: 302).background(
-          .regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        DetailsCard(data: data)
+          .shadow(color: .black.opacity(0.14), radius: 8, y: 3)
+          .padding([.top, .leading], 12)
       }
       HStack(spacing: 0) {
         HStack(spacing: 5) {
@@ -75,13 +58,6 @@ struct Meter: View {
         .accessibilityLabel("Snap to bottom right")
       }.background(.regularMaterial, in: Capsule())
     }.fixedSize()
-  }
-  func row(_ title: String, _ value: String) -> some View {
-    HStack {
-      Text(title).foregroundStyle(.secondary)
-      Spacer()
-      Text(value).monospacedDigit()
-    }
   }
 }
 
@@ -166,6 +142,11 @@ final class Controller: NSObject, NSApplicationDelegate {
     data.toggle = { [weak self] in
       guard let self else { return }
       self.data.expanded.toggle()
+      self.layout()
+    }
+    data.toggleDetails = { [weak self] in
+      guard let self else { return }
+      self.data.detailed.toggle()
       self.layout()
     }
     if let point = prefs.array(forKey: "manualScreenPoint") as? [Double], point.count == 2 {
