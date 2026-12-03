@@ -158,6 +158,28 @@ final class Catalog {
     }
   }
   deinit { sqlite3_close(db) }
+  func sideID(parent: String, title: String) -> String? {
+    guard !title.isEmpty, let db else {return nil}
+    var stmt: OpaquePointer?
+    let query = "SELECT id FROM threads WHERE attached_thread_parent_id=? AND archived=0 AND (name=? OR title=?) LIMIT 2"
+    guard sqlite3_prepare_v2(db,query,-1,&stmt,nil)==SQLITE_OK else {return nil}
+    defer { sqlite3_finalize(stmt) }
+    for (index,text) in [parent,title,title].enumerated() {
+      sqlite3_bind_text(stmt,Int32(index+1),text,-1,unsafeBitCast(-1,to:sqlite3_destructor_type.self))
+    }
+    guard sqlite3_step(stmt)==SQLITE_ROW, let ptr=sqlite3_column_text(stmt,0) else {return nil}
+    let id=String(cString:ptr)
+    return sqlite3_step(stmt)==SQLITE_DONE ? id : nil
+  }
+  func focusedSession(parent:String?, pane:PaneSelection) -> (Session?,String) {
+    guard let parent else {return (nil,"Waiting")}
+    switch pane {
+    case .side(let title):
+      return (sideID(parent:parent,title:title).flatMap { session(id:$0) },"Side")
+    case .main,.unavailable: return (session(id:parent),"Main")
+    case .single: return (session(id:parent),"Current chat")
+    }
+  }
   func session(id: String?) -> Session? {
     guard let db else { return nil }
     let filter =
@@ -167,7 +189,7 @@ final class Catalog {
     var stmt: OpaquePointer?
     guard
       sqlite3_prepare_v2(
-        db, "SELECT id, rollout_path, title FROM threads WHERE \(filter) LIMIT 1", -1, &stmt, nil)
+        db, "SELECT id, rollout_path, COALESCE(NULLIF(name,''),title) FROM threads WHERE \(filter) LIMIT 1", -1, &stmt, nil)
         == SQLITE_OK
     else { return nil }
     defer { sqlite3_finalize(stmt) }

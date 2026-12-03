@@ -29,12 +29,12 @@ final class Placement {
       window: flip(rect), number: number, pid: host.processIdentifier,
       singleWindow: eligible.count == 1)
   }
-  func isOnScreen(number: Int) -> Bool {
+  func isOnScreen(number: Int) -> Bool? {
     guard
       let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(number))
         as? [[String: Any]],
       let row = rows.first
-    else { return false }
+    else { return nil }
     return row[kCGWindowIsOnscreen as String] as? Bool == true
   }
   private func flip(_ rect: CGRect) -> CGRect {

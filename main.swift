@@ -11,6 +11,7 @@ final class Display: ObservableObject {
   @Published var source = "Connecting"
   @Published var expanded = false
   var toggle: () -> Void = {}
+  var snap: () -> Void = {}
   var dragBegan: () -> Void = {}
   var dragEnded: () -> Void = {}
 }
@@ -46,22 +47,33 @@ struct Meter: View {
         }.font(.system(size: 12)).padding(13).frame(width: 302).background(
           .regularMaterial, in: RoundedRectangle(cornerRadius: 12))
       }
-      HStack(spacing: 5) {
-        Circle().fill(data.source == "Current chat" ? Color.mint : Color.orange).frame(
-          width: 5, height: 5)
-        if data.source != "Current chat" {
-          Text(data.source == "Recent activity" ? "Recent" : "Waiting")
+      HStack(spacing: 0) {
+        HStack(spacing: 5) {
+          Circle().fill(data.source == "Waiting" ? Color.orange : Color.mint).frame(
+            width: 5, height: 5)
+          if data.source != "Current chat" {
+            Text(data.source)
+          }
+          Text((u.speed.map { String(format: "%.1f", $0) } ?? "—") + " tok/s")
+          Text("·").foregroundStyle(.secondary)
+          Text("Ctx " + (u.context.map { String(format: "%.0f%%", $0) } ?? "—"))
+          Text("·").foregroundStyle(.secondary)
+          Text("Cache " + pct(u.cache))
+        }.font(.system(size: 11, weight: .medium)).monospacedDigit().padding(.horizontal, 7)
+          .frame(height: 21).contentShape(Rectangle())
+          .overlay(PillInput(data: data))
+          .accessibilityLabel("Codex Pulse usage details")
+          .help("Show usage details · " + data.source)
+        Divider().frame(height: 11)
+        Button(action: { data.snap() }) {
+          Image(systemName: "arrow.down.right")
+            .font(.system(size: 11, weight: .semibold))
+            .frame(width: 24, height: 21).contentShape(Rectangle())
         }
-        Text((u.speed.map { String(format: "%.1f", $0) } ?? "—") + " tok/s")
-        Text("·").foregroundStyle(.secondary)
-        Text("Ctx " + (u.context.map { String(format: "%.0f%%", $0) } ?? "—"))
-        Text("·").foregroundStyle(.secondary)
-        Text("Cache " + pct(u.cache))
-      }.font(.system(size: 12, weight: .medium)).monospacedDigit().padding(.horizontal, 7)
-        .frame(height: 21).background(.regularMaterial, in: Capsule()).contentShape(Capsule())
-        .overlay(PillInput(data: data))
-        .accessibilityLabel("Codex Pulse usage details")
-        .help("Show usage details · " + data.source)
+        .buttonStyle(.plain)
+        .help("Snap to bottom right and resume automatic positioning")
+        .accessibilityLabel("Snap to bottom right")
+      }.background(.regularMaterial, in: Capsule())
     }.fixedSize()
   }
   func row(_ title: String, _ value: String) -> some View {
@@ -121,12 +133,23 @@ final class Panel: NSPanel {
 final class Controller: NSObject, NSApplicationDelegate {
   let data = Display(), placement = Placement(), reader = LogReader()
   let queue = DispatchQueue(label: "CodexPulse.metrics", qos: .utility)
-  let catalog = Catalog(), routeLog = DesktopRoute()
+  let catalog = Catalog(), routeLog = DesktopRoute(), paneFocus = PaneFocus()
   var panel: Panel!, host: NSHostingView<Meter>!, tray: NSStatusItem!
   let events = WindowEvents()
   var timer: Timer?, pendingGeometry: Timer?, loading = false, lastGeometry = Date.distantPast
   var visibleTarget: Target?, displayedID: String?
-  var observedNumber: Int?, dragging = false
+  var trackedTarget: Target?, dragging = false
+  static let snapInterval: TimeInterval = 300
+  // Store the strip’s bottom-right point in screen coordinates. The details grow up and left.
+  var manualPoint: NSPoint? {
+    didSet {
+      if let manualPoint {
+        prefs.set([manualPoint.x, manualPoint.y], forKey: "manualScreenPoint")
+      } else {
+        prefs.removeObject(forKey: "manualScreenPoint")
+      }
+    }
+  }
   let prefs = UserDefaults.standard
   func applicationDidFinishLaunching(_ note: Notification) {
     panel = Panel(
@@ -145,17 +168,14 @@ final class Controller: NSObject, NSApplicationDelegate {
       self.data.expanded.toggle()
       self.layout()
     }
+    if let point = prefs.array(forKey: "manualScreenPoint") as? [Double], point.count == 2 {
+      manualPoint = NSPoint(x: point[0], y: point[1])
+    }
+    data.snap = { [weak self] in self?.resetPosition() }
     data.dragBegan = { [weak self] in self?.dragging = true }
     data.dragEnded = { [weak self] in
       guard let self else { return }
-      let target = placement.target() ?? visibleTarget
-      if let target {
-        prefs.set(
-          [panel.frame.maxX - target.window.minX, panel.frame.minY - target.window.minY],
-          forKey: "manualAnchor")
-        visibleTarget = target
-        observedNumber = target.number
-      }
+      manualPoint = NSPoint(x: panel.frame.maxX, y: panel.frame.minY)
       dragging = false
       layout()
     }
@@ -167,6 +187,10 @@ final class Controller: NSObject, NSApplicationDelegate {
     let reset = menu.addItem(
       withTitle: "Reset to Bottom Right", action: #selector(resetPosition), keyEquivalent: "")
     reset.target = self
+    if !AXIsProcessTrusted() {
+      let enable=menu.addItem(withTitle:"Enable Split Chat Focus…",action:#selector(enablePaneFocus),keyEquivalent:"")
+      enable.target=self
+    }
     menu.addItem(.separator())
     menu.addItem(
       withTitle: "Quit Codex Pulse", action: #selector(NSApplication.terminate(_:)),
@@ -218,21 +242,20 @@ final class Controller: NSObject, NSApplicationDelegate {
     poll()
     timer = Timer(timeInterval: 1.5, repeats: true) { [weak self] _ in
       guard let self else { return }
-      if Date().timeIntervalSince(self.lastGeometry) >= 60 {
+      if self.manualPoint == nil && Date().timeIntervalSince(self.lastGeometry) >= Self.snapInterval {
         self.updateGeometry()
-      } else if let number = self.observedNumber {
-        let shown = self.placement.isOnScreen(number: number)
+      } else if let target = self.trackedTarget, let shown = self.placement.isOnScreen(number: target.number) {
         if !shown && self.visibleTarget != nil {
-          self.panel.orderOut(nil)
-          self.data.expanded = false
-          self.visibleTarget = nil
-          // Another Codex window may now be frontmost.
-          self.updateGeometry()
+          self.hidePanel()
         } else if shown && self.visibleTarget == nil {
-          self.updateGeometry()
+          if self.manualPoint == nil {
+            self.updateGeometry()
+          } else {
+            self.show(target)
+          }
         }
-      } else if self.visibleTarget == nil {
-        // The app can activate before its first window appears.
+      } else {
+        // Discover the first window, or replace a closed one.
         self.updateGeometry()
       }
       self.poll()
@@ -240,7 +263,11 @@ final class Controller: NSObject, NSApplicationDelegate {
     timer?.tolerance = 0.3
     RunLoop.main.add(timer!, forMode: .common)
   }
+  @objc func enablePaneFocus() {
+    _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt":true] as CFDictionary)
+  }
   @objc func resetPosition() {
+    manualPoint = nil
     prefs.removeObject(forKey: "manualAnchor")
     updateGeometry()
   }
@@ -248,13 +275,24 @@ final class Controller: NSObject, NSApplicationDelegate {
     guard !dragging else { return }
     lastGeometry = Date()
     events.attach(NSWorkspace.shared.frontmostApplication)
-    visibleTarget = placement.target()
-    guard visibleTarget != nil else {
-      panel.orderOut(nil)
-      data.expanded = false
+    guard let target = placement.target() else {
+      hidePanel()
       return
     }
-    observedNumber = visibleTarget?.number
+    trackedTarget = target
+    if manualPoint == nil, let offset = prefs.array(forKey: "manualAnchor") as? [Double], offset.count == 2 {
+      manualPoint = NSPoint(x: target.window.minX + offset[0], y: target.window.minY + offset[1])
+      prefs.removeObject(forKey: "manualAnchor")
+    }
+    show(target)
+  }
+  func hidePanel() {
+    panel.orderOut(nil)
+    data.expanded = false
+    visibleTarget = nil
+  }
+  func show(_ target: Target) {
+    visibleTarget = target
     layout()
     if !panel.isVisible { panel.orderFrontRegardless() }
   }
@@ -263,13 +301,14 @@ final class Controller: NSObject, NSApplicationDelegate {
     loading = true
     queue.async { [self] in
       let id = target.singleWindow ? routeLog.update(pid: target.pid) : nil
-      let session = catalog.session(id: id)
+      let pane = id.map { paneFocus.selection(pid:target.pid,route:$0) } ?? .unavailable
+      let (session,source) = catalog.focusedSession(parent:id,pane:pane)
       let usage = session.map { reader.read($0.path) } ?? Usage()
       DispatchQueue.main.async { [self] in
         loading = false
         if displayedID != session?.id { data.expanded = false }
         let title = session?.title ?? ""
-        let source = session == nil ? "Waiting" : id == nil ? "Recent activity" : "Current chat"
+        guard visibleTarget?.number == target.number else {return}
         guard
           displayedID != session?.id || data.usage != usage || data.source != source
             || data.title != title
@@ -292,10 +331,14 @@ final class Controller: NSObject, NSApplicationDelegate {
     let bottom = frame.minY + 5
     var desired = NSRect(
       x: max(frame.minX, right - size.width), y: bottom, width: size.width, height: size.height)
-    if let offset = prefs.array(forKey: "manualAnchor") as? [Double], offset.count == 2 {
-      desired.origin = NSPoint(x: frame.minX + offset[0] - size.width, y: frame.minY + offset[1])
-      if !NSScreen.screens.contains(where: { $0.frame.intersects(desired) }) {
-        desired.origin = NSPoint(x: right - size.width, y: bottom)
+    if let point = manualPoint {
+      let manualFrame = NSRect(x: point.x - size.width, y: point.y, width: size.width, height: size.height)
+      let grip = NSRect(x: point.x - 42, y: point.y, width: 42, height: 21)
+      if NSScreen.screens.contains(where: { $0.frame.intersects(grip) }) {
+        desired = manualFrame
+      } else {
+        // Recover the control if a previously attached display is gone.
+        manualPoint = NSPoint(x: desired.maxX, y: desired.minY)
       }
     }
     if panel.frame != desired { panel.setFrame(desired, display: true) }
@@ -308,10 +351,12 @@ if CommandLine.arguments.contains("--probe") {
   print("AX:", AXIsProcessTrusted(), "window:", target?.window.debugDescription ?? "hidden")
   let catalog = Catalog()
   let routedID = target.flatMap { $0.singleWindow ? DesktopRoute().update(pid: $0.pid) : nil }
-  if let session = catalog.session(id: routedID) {
+  let pane = routedID.flatMap { id in target.map { PaneFocus().selection(pid:$0.pid,route:id) } } ?? .unavailable
+  let (selected,label) = catalog.focusedSession(parent:routedID,pane:pane)
+  if let session = selected {
     let u = LogReader().read(session.path)
     print(
-      "source:", routedID == nil ? "latest" : "selected", "id:", session.id, "context:",
+      "source:", label, "id:", session.id, "context:",
       pct(u.context), "cache:", pct(u.cache), "reply tok/s:",
       u.speed.map { String(format: "%.1f", $0) } ?? "—")
   }
