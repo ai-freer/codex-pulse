@@ -127,6 +127,8 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
   }
   let prefs = UserDefaults.standard
+  private let didHandleInitialAccessibilityPrompt = "didHandleInitialAccessibilityPrompt"
+
   func applicationDidFinishLaunching(_ note: Notification) {
     panel = Panel(
       contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered,
@@ -169,8 +171,10 @@ final class Controller: NSObject, NSApplicationDelegate {
       withTitle: "Reset to Bottom Right", action: #selector(resetPosition), keyEquivalent: "")
     reset.target = self
     if !AXIsProcessTrusted() {
-      let enable=menu.addItem(withTitle:"Enable Split Chat Focus…",action:#selector(enablePaneFocus),keyEquivalent:"")
-      enable.target=self
+      let enable = menu.addItem(
+        withTitle: "Enable Split Chat Focus…", action: #selector(openAccessibilitySettings),
+        keyEquivalent: "")
+      enable.target = self
     }
     menu.addItem(.separator())
     menu.addItem(
@@ -198,6 +202,12 @@ final class Controller: NSObject, NSApplicationDelegate {
       self, selector: #selector(focusChanged),
       name: NSApplication.didChangeScreenParametersNotification, object: nil)
     focusChanged()
+    if !prefs.bool(forKey: didHandleInitialAccessibilityPrompt) {
+      prefs.set(true, forKey: didHandleInitialAccessibilityPrompt)
+      if !AXIsProcessTrusted() {
+        DispatchQueue.main.async { self.requestAccessibilityOnFirstLaunch() }
+      }
+    }
   }
   @objc func hostTerminated(_ notification: Notification) {
     guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
@@ -244,8 +254,30 @@ final class Controller: NSObject, NSApplicationDelegate {
     timer?.tolerance = 0.3
     RunLoop.main.add(timer!, forMode: .common)
   }
-  @objc func enablePaneFocus() {
-    _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt":true] as CFDictionary)
+  private func requestAccessibilityOnFirstLaunch() {
+    guard !AXIsProcessTrusted() else { return }
+    if #available(macOS 27.3, *) {
+      let alert = NSAlert()
+      alert.messageText = "Enable Split Chat Focus?"
+      alert.informativeText = "Pulse uses this optional permission to identify the active pane in Codex. In System Settings, choose only Codex. You can keep using the main-chat overlay without this permission."
+      alert.addButton(withTitle: "Open System Settings")
+      alert.addButton(withTitle: "Not Now").keyEquivalent = "\u{1b}"
+      alert.window.level = .floating
+      alert.window.hidesOnDeactivate = false
+      NSApp.activate()
+      if alert.runModal() == .alertFirstButtonReturn {
+        openAccessibilitySettings()
+      }
+    } else {
+      let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+      _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
+    }
+  }
+
+  @objc func openAccessibilitySettings() {
+    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+      NSWorkspace.shared.open(url)
+    }
   }
   @objc func resetPosition() {
     manualPoint = nil

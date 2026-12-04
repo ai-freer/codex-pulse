@@ -30,7 +30,10 @@ git clone https://github.com/ai-freer/codex-pulse.git && ./codex-pulse/install.s
 
 脚本在本机编译 Pulse，将应用安装到 `~/Applications`，并配置用户级 LaunchAgent。登录后，一个小型助手接收 macOS 的应用启动通知。Codex 打开时，助手启动 Pulse。安装时如果 Codex 已打开，Pulse 会立即启动。用 ⌘Q 退出最后一个 Codex 实例时，Pulse 自动退出。关闭或最小化窗口后，Pulse 仍可随窗口恢复。安装无需管理员权限，也无需手动设置快捷指令。
 
-**辅助功能权限可选。** 在 Pulse 的菜单栏菜单里选择 **Enable Split Chat Focus…**，然后到 **系统设置 → 隐私与安全性 → 辅助功能** 启用 **Codex Pulse**。授权后可识别分屏的焦点，并立即响应窗口最小化和恢复。使用默认权限即可显示主聊天浮层。如果更新后系统再次提示授权，请选择 `~/Applications` 中的 Pulse。 [Apple 辅助功能设置说明](https://support.apple.com/zh-cn/guide/mac-help/mh43185/mac)
+**分屏识别权限可选。** 如果首次启动时尚未授权，Pulse 会提示设置一次。跳过也能查看主聊天指标。之后可从 Pulse 的菜单栏菜单选择 **Enable Split Chat Focus…** 返回设置。
+
+- macOS 27.3 或更新版本打开 **隐私与安全性 → System & App Protection Override**。如果列表里没有 Pulse，可用 **添加** 从 `~/Applications` 选择它。点击 **Choose Apps**，只选 Codex，系统里可能显示为 ChatGPT。 [Apple 按应用授权的说明](https://support.apple.com/en-us/149699)
+- 更早的 macOS 版本打开 **隐私与安全性 → 辅助功能**，启用 **Codex Pulse**。 [Apple 辅助功能设置说明](https://support.apple.com/zh-cn/guide/mac-help/mh43185/mac)
 
 如果启动助手被系统拦截，请检查 **系统设置 → 通用 → 登录项与扩展 → 允许在后台**。如果之前单独做过启动 Pulse 的快捷指令，请在使用安装脚本前停用它，避免触发重叠。
 

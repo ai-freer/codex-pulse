@@ -30,7 +30,10 @@ git clone https://github.com/ai-freer/codex-pulse.git && ./codex-pulse/install.s
 
 The script builds Pulse locally and installs it in `~/Applications`. It sets up a per-user LaunchAgent that starts an idle helper at login. The helper receives macOS application launch notifications and opens Pulse when Codex launches. If Codex is already open, Pulse starts right away. Pulse quits when the last Codex instance exits with ⌘Q. Closing or minimizing a window leaves the app ready to show the overlay again. Installation requires no administrator access or manual Shortcut setup.
 
-**Optional Accessibility permission.** In the Pulse menu bar menu, choose **Enable Split Chat Focus…**, then enable **Codex Pulse** in **System Settings → Privacy & Security → Accessibility**. This enables focused split-chat detection and immediate minimize and restore updates. The main-chat overlay works with the default permissions. If macOS asks again after an update, approve the installed app in `~/Applications`. [Apple's Accessibility settings guide](https://support.apple.com/guide/mac-help/allow-accessibility-apps-to-access-your-mac-mh43185/mac)
+**Optional split-chat permission.** Pulse offers setup once on first launch if permission has not been granted. You can skip it and still see main-chat metrics. To return later, choose **Enable Split Chat Focus…** from the Pulse menu bar menu.
+
+- On macOS 27.3 or later, open **Privacy & Security → System & App Protection Override**. If Pulse is missing from the list, use **Add** to select it from `~/Applications`. Choose **Choose Apps** and select only Codex, which may appear as ChatGPT. [Apple’s guide to app-specific access](https://support.apple.com/en-us/149699)
+- On earlier macOS versions, use **Privacy & Security → Accessibility** and enable **Codex Pulse**. [Apple’s Accessibility settings guide](https://support.apple.com/guide/mac-help/allow-accessibility-apps-to-access-your-mac-mh43185/mac)
 
 If macOS blocks the launcher, check **System Settings → General → Login Items & Extensions → Allow in the Background**. If you previously set up a separate Shortcut to launch Pulse, disable it before using the installer to avoid overlapping triggers.
 
