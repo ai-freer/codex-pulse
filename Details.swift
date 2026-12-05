@@ -144,14 +144,27 @@ struct DetailsCard: View {
     let ctx = u.context ?? 0
     let level = ctx >= 90 ? Tone.rose : ctx >= 75 ? Tone.amber : Tone.brand
     VStack(alignment: .leading, spacing: 9) {
-      header(u)
-      bento(u, level: level)
-      contextBar(u, level: level)
-      if data.detailed { details(u) }
-      footer(u)
-      if !u.limits.isEmpty {
-        Rectangle().fill(Tone.hairline).frame(height: 1)
-        limits(u)
+      if data.navigationLogMissing {
+        Label("Codex navigation log missing", systemImage: "exclamationmark.triangle")
+          .font(.system(size: 11.5, weight: .semibold))
+          .foregroundStyle(Tone.amber)
+        Text("Pulse needs this log to identify the current chat.")
+          .font(.system(size: 11))
+          .foregroundStyle(Tone.ink2)
+        Text("Quit Codex with ⌘Q, then reopen it. Pulse will read the new log automatically.")
+          .font(.system(size: 11))
+          .foregroundStyle(Tone.ink)
+          .fixedSize(horizontal: false, vertical: true)
+      } else {
+        header(u)
+        bento(u, level: level)
+        contextBar(u, level: level)
+        if data.detailed { details(u) }
+        footer(u)
+        if !u.limits.isEmpty {
+          Rectangle().fill(Tone.hairline).frame(height: 1)
+          limits(u)
+        }
       }
     }
     .monospacedDigit()

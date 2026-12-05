@@ -9,6 +9,7 @@ final class Display: ObservableObject {
   @Published var usage = Usage()
   @Published var title = ""
   @Published var source = "Connecting"
+  @Published var navigationLogMissing = false
   @Published var expanded = false {
     didSet { if !expanded { detailed = false } }
   }
@@ -313,20 +314,27 @@ final class Controller: NSObject, NSApplicationDelegate {
     guard let target = visibleTarget, !loading else { return }
     loading = true
     queue.async { [self] in
-      let id = target.singleWindow ? routeLog.update(pid: target.pid) : nil
+      let route = target.singleWindow ? routeLog.update(pid: target.pid) : .waiting
+      let id = route.threadID
+      let logMissing = route == .missingLog
       let pane = id.map { paneFocus.selection(pid:target.pid,route:$0) } ?? .unavailable
       let (session,source) = catalog.focusedSession(parent:id,pane:pane)
       let usage = session.map { reader.read($0.path) } ?? Usage()
       DispatchQueue.main.async { [self] in
         loading = false
-        if displayedID != session?.id { data.expanded = false }
-        let title = session?.title ?? ""
         guard visibleTarget?.number == target.number else {return}
+        let title = session?.title ?? ""
         guard
           displayedID != session?.id || data.usage != usage || data.source != source
-            || data.title != title
+            || data.title != title || data.navigationLogMissing != logMissing
         else { return }
+        if logMissing {
+          data.detailed = false
+        } else if !data.navigationLogMissing && displayedID != session?.id {
+          data.expanded = false
+        }
         displayedID = session?.id
+        data.navigationLogMissing = logMissing
         data.title = title
         data.source = source
         data.usage = usage
@@ -363,7 +371,9 @@ if CommandLine.arguments.contains("--probe") {
   let target = placement.target()
   print("AX:", AXIsProcessTrusted(), "window:", target?.window.debugDescription ?? "hidden")
   let catalog = Catalog()
-  let routedID = target.flatMap { $0.singleWindow ? DesktopRoute().update(pid: $0.pid) : nil }
+  let route = target.flatMap { $0.singleWindow ? DesktopRoute().update(pid: $0.pid) : nil }
+  let routedID = route?.threadID
+  if case .missingLog? = route { print("Codex navigation log missing") }
   let pane = routedID.flatMap { id in target.map { PaneFocus().selection(pid:$0.pid,route:id) } } ?? .unavailable
   let (selected,label) = catalog.focusedSession(parent:routedID,pane:pane)
   if let session = selected {

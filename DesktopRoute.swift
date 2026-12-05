@@ -3,19 +3,34 @@ import Foundation
 /// Some desktop builds no longer serve the legacy IPC socket. The main process
 /// logs its local route when its browser sidebar follows a navigation.
 final class DesktopRoute {
-  private let logs = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
-    "Library/Logs/com.openai.codex")
+  enum State: Equatable {
+    case waiting, missingLog, chat(String)
+
+    var threadID: String? {
+      if case .chat(let id) = self { return id }
+      return nil
+    }
+  }
+
+  private let logs: URL
   private var file: URL?
+  private var logDisappeared = false
   private var process: Int32 = 0
   private var inspected = Date.distantPast
   private var offset: UInt64 = 0
   private var partial = Data()
-  private(set) var threadID: String?
+  private var threadID: String?
 
-  func update(pid: Int32) -> String? {
+  init(logs: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
+    "Library/Logs/com.openai.codex")) {
+    self.logs = logs
+  }
+
+  func update(pid: Int32) -> State {
     if pid != process {
       process = pid
       file = nil
+      logDisappeared = false
       threadID = nil
       inspected = .distantPast
       offset = 0
@@ -38,22 +53,55 @@ final class DesktopRoute {
           date = m
         }
       }
-      if newest != file {
+      if let newest, newest != file {
         file = newest
         offset = 0
         partial.removeAll()
       }
     }
-    guard let file, let h = try? FileHandle(forReadingFrom: file) else { return nil }
+    guard let file else {
+      if logDisappeared { return .missingLog }
+      do {
+        _ = try FileManager.default.attributesOfItem(atPath: logs.path)
+        return .waiting
+      } catch {
+        return Self.isMissing(error) ? .missingLog : .waiting
+      }
+    }
+    let h: FileHandle
+    do {
+      h = try FileHandle(forReadingFrom: file)
+      logDisappeared = false
+    } catch {
+      guard Self.isMissing(error) else { return .waiting }
+      self.file = nil
+      threadID = nil
+      offset = 0
+      partial.removeAll()
+      inspected = .distantPast
+      logDisappeared = true
+      return .missingLog
+    }
     defer { try? h.close() }
-    guard let end = try? h.seekToEnd() else { return nil }
+    guard let end = try? h.seekToEnd() else { return .waiting }
     if end < offset {
       offset = 0
       partial.removeAll()
       threadID = nil
     }
-    guard end > offset else { return threadID }
-    try? h.seek(toOffset: offset)
+    if end > offset, (try? h.seek(toOffset: offset)) != nil {
+      read(h, end: end)
+    }
+    return threadID.map(State.chat) ?? .waiting
+  }
+
+  private static func isMissing(_ error: Error) -> Bool {
+    let cocoa = error as NSError
+    return cocoa.domain == NSCocoaErrorDomain &&
+      (cocoa.code == NSFileNoSuchFileError || cocoa.code == NSFileReadNoSuchFileError)
+  }
+
+  private func read(_ h: FileHandle, end: UInt64) {
     while offset < end {
       guard let d = try? h.read(upToCount: Int(min(end - offset, 262144))), !d.isEmpty else {
         break
@@ -78,6 +126,5 @@ final class DesktopRoute {
       }
       if partial.count > 1_048_576 { partial.removeAll() }
     }
-    return threadID
   }
 }
