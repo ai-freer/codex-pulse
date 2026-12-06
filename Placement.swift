@@ -9,6 +9,11 @@ struct Target {
 }
 
 final class Placement {
+  private struct Window {
+    let rect: CGRect
+    let number: Int
+  }
+
   func target() -> Target? {
     guard let host = NSWorkspace.shared.frontmostApplication,
       host.bundleIdentifier == "com.openai.codex",
@@ -16,19 +21,80 @@ final class Placement {
         [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]],
       !windows.isEmpty
     else { return nil }
-    let eligible = windows.compactMap { win -> (CGRect, Int)? in
+    let candidates = windows.compactMap { win -> Window? in
       guard (win[kCGWindowOwnerPID as String] as? Int) == Int(host.processIdentifier),
         (win[kCGWindowLayer as String] as? Int) == 0,
         let raw = win[kCGWindowBounds as String] as? NSDictionary,
-        let r = CGRect(dictionaryRepresentation: raw), r.width > 280, r.height > 180
+        let rect = CGRect(dictionaryRepresentation: raw),
+        let number = win[kCGWindowNumber as String] as? Int
       else { return nil }
-      return (r, win[kCGWindowNumber as String] as? Int ?? 0)
+      return Window(rect: rect, number: number)
     }
-    guard let (rect, number) = eligible.first else { return nil }
+    guard !candidates.isEmpty else { return nil }
+    // The current main and detached Codex windows have a minimum size of at least 400×400.
+    // Keep automatic placement available without Accessibility access.
+    let eligible = normalWindows(candidates, pid: host.processIdentifier)
+      ?? candidates.filter { $0.rect.width >= 400 && $0.rect.height >= 400 }
+    guard let chosen = eligible.first else { return nil }
     return Target(
-      window: flip(rect), number: number, pid: host.processIdentifier,
+      window: flip(chosen.rect), number: chosen.number, pid: host.processIdentifier,
       singleWindow: eligible.count == 1)
   }
+
+  private func normalWindows(_ candidates: [Window], pid: pid_t) -> [Window]? {
+    guard AXIsProcessTrusted() else { return nil }
+    let app = AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(app, 0.15)
+    guard let windows = attribute(app, kAXWindowsAttribute) as? [AXUIElement] else { return nil }
+
+    // A browser preview can be a layer-zero window owned by the same process.
+    let focused = attribute(app, kAXFocusedWindowAttribute)
+    let main = attribute(app, kAXMainWindowAttribute)
+    var matches: [Int: AXUIElement] = [:]
+    for window in windows {
+      guard attribute(window, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole,
+        attribute(window, kAXCloseButtonAttribute) != nil,
+        attribute(window, kAXMinimizedAttribute) as? Bool != true,
+        let frame = frame(of: window),
+        let match = candidates.first(where: {
+          matches[$0.number] == nil && $0.rect.insetBy(dx: -1, dy: -1).contains(frame)
+            && frame.insetBy(dx: -1, dy: -1).contains($0.rect)
+        })
+      else { continue }
+      matches[match.number] = window
+    }
+
+    var eligible = candidates.filter { matches[$0.number] != nil }
+    for preferred in [focused, main].compactMap({ $0 }) {
+      if let index = eligible.firstIndex(where: {
+        matches[$0.number].map { CFEqual($0, preferred) } == true
+      }) {
+        eligible.insert(eligible.remove(at: index), at: 0)
+        break
+      }
+    }
+    return eligible
+  }
+
+  private func frame(of window: AXUIElement) -> CGRect? {
+    guard let position = attribute(window, kAXPositionAttribute),
+      CFGetTypeID(position) == AXValueGetTypeID(),
+      let size = attribute(window, kAXSizeAttribute),
+      CFGetTypeID(size) == AXValueGetTypeID()
+    else { return nil }
+    var origin = CGPoint.zero
+    var dimensions = CGSize.zero
+    guard AXValueGetValue(position as! AXValue, .cgPoint, &origin),
+      AXValueGetValue(size as! AXValue, .cgSize, &dimensions)
+    else { return nil }
+    return CGRect(origin: origin, size: dimensions)
+  }
+
+  private func attribute(_ element: AXUIElement, _ key: String) -> CFTypeRef? {
+    var value: CFTypeRef?
+    return AXUIElementCopyAttributeValue(element, key as CFString, &value) == .success ? value : nil
+  }
+
   func isOnScreen(number: Int) -> Bool? {
     guard
       let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(number))
