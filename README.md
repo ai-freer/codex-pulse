@@ -18,7 +18,7 @@ Click the strip for an overview, select **Details** for the full breakdown, then
 
 On macOS 14 or later, download the universal **.pkg** from [GitHub Releases](https://github.com/ai-freer/codex-pulse/releases/latest). Double-click it and follow Installer. It installs Pulse and sets up automatic launch for the current user. Open Codex to see the overlay. The package includes binaries for Apple silicon and Intel and requires no developer tools.
 
-The v0.2.0 installer is unsigned and has not been notarized by Apple. Gatekeeper may ask for approval on first install. [Apple’s guide to opening downloaded software](https://support.apple.com/en-us/102445)
+The v0.2.1 installer is unsigned and has not been notarized by Apple. Gatekeeper may ask for approval on first install. [Apple’s guide to opening downloaded software](https://support.apple.com/en-us/102445)
 
 ### Build from source
 

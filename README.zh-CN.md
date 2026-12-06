@@ -18,7 +18,7 @@ Codex Pulse 是 Codex 桌面版的非官方 macOS 用量浮层。状态条展示
 
 在 macOS 14 或更新版本上，从 [GitHub Releases](https://github.com/ai-freer/codex-pulse/releases/latest) 下载通用版 **.pkg**，双击并按安装器提示继续。安装器会为当前用户安装 Pulse 和启动联动。打开 Codex 即可看到浮窗。安装包内含 Apple 芯片和 Intel 两种架构的程序，无需开发工具。
 
-v0.2.0 安装包未签名，也未经 Apple 公证。首次安装时，Gatekeeper 可能要求手动确认。[Apple 关于打开下载软件的说明](https://support.apple.com/zh-cn/102445)
+v0.2.1 安装包未签名，也未经 Apple 公证。首次安装时，Gatekeeper 可能要求手动确认。[Apple 关于打开下载软件的说明](https://support.apple.com/zh-cn/102445)
 
 ### 从源码安装
 
