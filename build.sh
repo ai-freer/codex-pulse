@@ -25,8 +25,12 @@ universal=0
 if [[ ${2:-} == --universal ]]; then universal=1; fi
 compile "$bundle/Contents/MacOS/CodexPulse" *.swift
 compile "$bundle/Contents/Helpers/CodexPulseLauncher" Launcher/main.swift
-codesign --force --sign - "$bundle/Contents/Helpers/CodexPulseLauncher"
-codesign --force --sign - "$bundle"
+signing=(--force --sign "${PULSE_APPLICATION_IDENTITY:--}")
+if [[ -n ${PULSE_APPLICATION_IDENTITY:-} ]]; then
+  signing+=(--options runtime --timestamp)
+fi
+codesign "${signing[@]}" "$bundle/Contents/Helpers/CodexPulseLauncher"
+codesign "${signing[@]}" "$bundle"
 codesign --verify --deep --strict "$bundle"
 mkdir -p "$output"
 ditto --norsrc "$bundle" "$output/Codex Pulse.app"

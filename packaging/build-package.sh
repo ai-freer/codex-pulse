@@ -1,18 +1,71 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+unsigned=false
+case ${1:-} in
+  --unsigned) unsigned=true; shift ;;
+  --help|-h)
+    echo "Usage: $0 [--unsigned] [output-directory]"
+    echo 'Release builds require PULSE_APPLICATION_IDENTITY and PULSE_INSTALLER_IDENTITY.'
+    echo 'Notary profile: codex-pulse-notary (override with PULSE_NOTARY_PROFILE).'
+    exit 0 ;;
+esac
+if [[ $# -gt 1 || ${1:-} == -* ]]; then
+  echo "Usage: $0 [--unsigned] [output-directory]" >&2
+  exit 2
+fi
+
 version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Info.plist)
 out=${1:-build/release}
-work=$(mktemp -d)
+filename=Codex-Pulse-macOS-universal.pkg
+if $unsigned; then
+  export PULSE_APPLICATION_IDENTITY=
+  filename=Codex-Pulse-$version-macOS-universal-unsigned.pkg
+else
+  : "${PULSE_APPLICATION_IDENTITY:?Set PULSE_APPLICATION_IDENTITY to the Developer ID Application signing identity.}"
+  : "${PULSE_INSTALLER_IDENTITY:?Set PULSE_INSTALLER_IDENTITY to the Developer ID Installer signing identity.}"
+fi
+notary_profile=${PULSE_NOTARY_PROFILE:-codex-pulse-notary}
+
+notarize() {
+  local archive=$1 response=$1.notary.plist status request_id
+  if ! xcrun notarytool submit "$archive" --keychain-profile "$notary_profile" \
+    --wait --output-format plist > "$response"; then
+    cat "$response" >&2
+    return 1
+  fi
+  status=$(/usr/libexec/PlistBuddy -c 'Print :status' "$response")
+  request_id=$(/usr/libexec/PlistBuddy -c 'Print :id' "$response")
+  if [[ $status != Accepted ]]; then
+    echo "Notarization returned $status for $(basename "$archive") (request $request_id)." >&2
+    xcrun notarytool log "$request_id" --keychain-profile "$notary_profile" >&2
+    return 1
+  fi
+  echo "Notarization accepted for $(basename "$archive") (request $request_id)."
+}
+
+mkdir -p "$out"
+work=$(mktemp -d "$out/.codex-pulse.XXXXXX")
 trap 'rm -r "$work"' EXIT
-mkdir -p "$work/scripts" "$out"
+mkdir -p "$work/scripts"
 ./build.sh "$work/bundle" --universal
 app="$work/bundle/Codex Pulse.app"
 for exe in Contents/MacOS/CodexPulse Contents/Helpers/CodexPulseLauncher; do
   lipo "$app/$exe" -verify_arch arm64
   lipo "$app/$exe" -verify_arch x86_64
 done
-ditto -c -k --keepParent --norsrc "$app" "$work/scripts/Pulse.zip"
+if ! $unsigned; then
+  # The installer extracts a script resource. Staple the app itself before embedding it.
+  ditto -c -k --keepParent "$app" "$work/Pulse-for-notary.zip"
+  notarize "$work/Pulse-for-notary.zip"
+  xcrun stapler staple "$app"
+fi
+ditto -c -k --keepParent "$app" "$work/scripts/Pulse.zip"
+if ! $unsigned; then
+  ditto -x -k "$work/scripts/Pulse.zip" "$work/repacked"
+  xcrun stapler validate "$work/repacked/Codex Pulse.app"
+fi
 cp install.sh packaging/postinstall "$work/scripts/"
 pkg_id=io.github.ai-freer.codex-pulse.installer
 pkgbuild --nopayload --scripts "$work/scripts" --identifier "$pkg_id" \
@@ -28,5 +81,17 @@ cat > "$work/Distribution" <<XML
   <pkg-ref id="$pkg_id" version="$version">Pulse.pkg</pkg-ref>
 </installer-gui-script>
 XML
-productbuild --distribution "$work/Distribution" --package-path "$work" \
-  "$out/Codex-Pulse-$version-macOS-universal.pkg"
+package="$work/$filename"
+product_args=(--distribution "$work/Distribution" --package-path "$work")
+if ! $unsigned; then
+  product_args+=(--sign "$PULSE_INSTALLER_IDENTITY" --timestamp)
+fi
+productbuild "${product_args[@]}" "$package"
+if ! $unsigned; then
+  notarize "$package"
+  xcrun stapler staple "$package"
+  xcrun stapler validate "$package"
+  pkgutil --check-signature "$package"
+fi
+mv -f "$package" "$out/$filename"
+echo "Built $out/$filename"
