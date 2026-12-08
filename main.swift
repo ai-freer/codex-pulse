@@ -236,15 +236,14 @@ final class Controller: NSObject, NSApplicationDelegate {
       guard let self else { return }
       if self.manualPoint == nil && Date().timeIntervalSince(self.lastGeometry) >= Self.snapInterval {
         self.updateGeometry()
-      } else if let target = self.trackedTarget, let shown = self.placement.isOnScreen(number: target.number) {
-        if !shown && self.visibleTarget != nil {
-          self.hidePanel()
-        } else if shown && self.visibleTarget == nil {
-          if self.manualPoint == nil {
+      } else if let target = self.trackedTarget,
+                let state = self.placement.windowState(number: target.number) {
+        if state.isOnScreen {
+          if self.visibleTarget == nil || (self.manualPoint == nil && state.frame != target.window) {
             self.updateGeometry()
-          } else {
-            self.show(target)
           }
+        } else if self.visibleTarget != nil {
+          self.hidePanel()
         }
       } else {
         // Discover the first window, or replace a closed one.
@@ -348,18 +347,26 @@ final class Controller: NSObject, NSApplicationDelegate {
     let size = host.fittingSize
     guard size.width > 0, size.height > 0 else { return }
     let frame = target.window
+    let screens = NSScreen.screens
+    guard !screens.isEmpty else { return }
+    let screenFrames = screens.map(\.frame)
+    let screenIndex = Placement.screenIndex(for: frame, in: screenFrames) ?? 0
     let right = frame.maxX - 10
     let bottom = frame.minY + 5
-    var desired = NSRect(
+    let automaticFrame = NSRect(
       x: max(frame.minX, right - size.width), y: bottom, width: size.width, height: size.height)
+    var desired = Placement.constrain(automaticFrame, to: screens[screenIndex].visibleFrame)
     if let point = manualPoint {
       let manualFrame = NSRect(x: point.x - size.width, y: point.y, width: size.width, height: size.height)
       let grip = NSRect(x: point.x - 42, y: point.y, width: 42, height: 21)
-      if NSScreen.screens.contains(where: { $0.frame.intersects(grip) }) {
-        desired = manualFrame
-      } else {
-        // Recover the control if a previously attached display is gone.
-        manualPoint = NSPoint(x: desired.maxX, y: desired.minY)
+      // Fall back to the automatic frame if the display containing the grip is gone.
+      if let index = Placement.screenIndex(for: grip, in: screenFrames) {
+        let reachableGrip = Placement.constrain(grip, to: screens[index].visibleFrame)
+        desired = manualFrame.offsetBy(dx: reachableGrip.minX - grip.minX, dy: reachableGrip.minY - grip.minY)
+      }
+      let anchor = NSPoint(x: desired.maxX, y: desired.minY)
+      if anchor != point {
+        manualPoint = anchor
       }
     }
     if panel.frame != desired { panel.setFrame(desired, display: true) }

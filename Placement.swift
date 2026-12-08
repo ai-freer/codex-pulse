@@ -95,14 +95,39 @@ final class Placement {
     return AXUIElementCopyAttributeValue(element, key as CFString, &value) == .success ? value : nil
   }
 
-  func isOnScreen(number: Int) -> Bool? {
+  func windowState(number: Int) -> (frame: CGRect, isOnScreen: Bool)? {
     guard
       let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(number))
         as? [[String: Any]],
-      let row = rows.first
+      let row = rows.first,
+      let bounds = row[kCGWindowBounds as String] as? NSDictionary,
+      let frame = CGRect(dictionaryRepresentation: bounds)
     else { return nil }
-    return row[kCGWindowIsOnscreen as String] as? Bool == true
+    return (flip(frame), row[kCGWindowIsOnscreen as String] as? Bool == true)
   }
+
+  static func screenIndex(for rect: CGRect, in screens: [CGRect]) -> Int? {
+    var bestIndex: Int?
+    var bestArea: CGFloat = 0
+    for (index, screen) in screens.enumerated() {
+      let overlap = rect.intersection(screen)
+      if overlap.isEmpty { continue }
+      let area = overlap.width * overlap.height
+      if area > bestArea {
+        bestIndex = index
+        bestArea = area
+      }
+    }
+    return bestIndex
+  }
+
+  static func constrain(_ frame: CGRect, to bounds: CGRect) -> CGRect {
+    // Preserve the bottom-right controls even if the expanded panel exceeds the work area.
+    let x = min(max(frame.minX, bounds.minX), bounds.maxX - frame.width)
+    let y = max(bounds.minY, min(frame.minY, bounds.maxY - frame.height))
+    return CGRect(origin: CGPoint(x: x, y: y), size: frame.size)
+  }
+
   private func flip(_ rect: CGRect) -> CGRect {
     let top = CGDisplayBounds(CGMainDisplayID()).height
     return CGRect(x: rect.minX, y: top - rect.maxY, width: rect.width, height: rect.height)
@@ -133,9 +158,11 @@ final class WindowEvents {
       pid = host.processIdentifier
       let app = AXUIElementCreateApplication(pid)
       let context = Unmanaged.passUnretained(self).toOpaque()
-      AXObserverAddNotification(
-        observer, app, kAXFocusedWindowChangedNotification as CFString, context)
-      AXObserverAddNotification(observer, app, kAXWindowCreatedNotification as CFString, context)
+      let names = [kAXFocusedWindowChangedNotification, kAXWindowCreatedNotification,
+                   kAXWindowMovedNotification, kAXWindowResizedNotification]
+      for name in names {
+        AXObserverAddNotification(observer, app, name as CFString, context)
+      }
       CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
     }
     guard let observer else { return }

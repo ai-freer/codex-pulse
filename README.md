@@ -44,7 +44,7 @@ To update a package installation, run the newer release package. From a source c
 ## Use the overlay
 
 - Click the strip to toggle details. The interface uses English.
-- Drag it to a fixed screen position. Click **↘** to snap it to the lower-right corner of the Codex window and resume automatic alignment. Automatic mode checks position about every five minutes while Codex is active.
+- Drag it to a fixed screen position. Click **↘** to resume automatic alignment at the lower-right corner of the Codex window. After you move or resize Codex, Pulse updates its position and stays within the usable area of the display.
 - **tok/s** estimates the generation speed of the latest completed reply. **Ctx** uses the latest request's input tokens and context window. **Cache** is the session's cumulative cached-input share. Missing metrics show **—**.
 - **Waiting** means Pulse cannot identify the current chat. Open the overview for recovery instructions if the Codex navigation log is missing. Otherwise, switch between chats in a single Codex window to refresh the selection. **Side** with blank metrics means a split chat could not be matched uniquely.
 
