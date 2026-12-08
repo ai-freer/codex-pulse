@@ -39,6 +39,8 @@ git clone https://github.com/ai-freer/codex-pulse.git && ./codex-pulse/install.s
 
 ### 更新或卸载
 
+在 Pulse 的菜单栏菜单中选择 **Check for Updates…** 可立即检查。Pulse 运行期间也会每天向 GitHub 检查一次，发现新版后会在 Codex 切到前台时提示下载。如果 Pulse 已退出，会在下次启动时补查到期的更新。
+
 使用安装包的用户可双击新版安装包更新。源码安装的用户可在克隆的目录里运行 `git pull && ./install.sh` 更新。运行 `./install.sh --uninstall` 可停止已安装的启动助手并移除应用和登录项。卸载保留 Pulse 的偏好设置。
 
 ## 使用浮层
@@ -53,6 +55,8 @@ git clone https://github.com/ai-freer/codex-pulse.git && ./codex-pulse/install.s
 Pulse 读取本机的 Codex 导航日志、会话索引和 JSONL 记录。用量数据留在本机。Codex 切到后台时，浮层停止轮询。Codex 更新内部日志或数据库格式后，可能影响聊天识别。
 
 开发时可用 `./build.sh` 编译，再运行 `open -g "build/Codex Pulse.app"` 直接启动。应用图标由 `Icon/make.swift` 绘制，在项目目录运行 `swift Icon/make.swift` 可重新生成 `AppIcon.icns`。
+
+用 `packaging/build-package.sh` 生成正式安装包后，发布时把 `Codex-Pulse-update.json` 和安装包一起附到同一个 GitHub Release。若保留版本号、增大 build 号并覆盖发布，请同时替换这两个附件。
 
 ## 许可证
 

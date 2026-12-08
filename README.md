@@ -39,6 +39,8 @@ If macOS blocks the launcher, check **System Settings → General → Login Item
 
 ### Update or uninstall
 
+Choose **Check for Updates…** from the Pulse menu bar menu to check immediately. Pulse also checks GitHub once a day while running and offers the download when Codex is in the foreground. If Pulse is closed, it checks the next time it runs and a check is due.
+
 To update a package installation, run the newer release package. From a source clone, run `git pull && ./install.sh` to update, or `./install.sh --uninstall` to stop the installed launcher and remove the app and login item. Uninstall preserves Pulse preferences.
 
 ## Use the overlay
@@ -53,6 +55,8 @@ To update a package installation, run the newer release package. From a source c
 Pulse reads Codex's local navigation logs, session index, and JSONL records. Metrics stay on your Mac. The overlay stops polling when Codex is in the background. Releases of Codex can change its internal log or database format and affect chat detection.
 
 To run a development build directly, use `./build.sh` and `open -g "build/Codex Pulse.app"`. The app icon is drawn by `Icon/make.swift`; run `swift Icon/make.swift` from the project folder to regenerate `AppIcon.icns`.
+
+When publishing a signed package built by `packaging/build-package.sh`, attach the generated `Codex-Pulse-update.json` alongside the package in the same GitHub Release. Replace both assets when republishing the same version with a higher build number.
 
 ## License
 

@@ -17,6 +17,7 @@ if [[ $# -gt 1 || ${1:-} == -* ]]; then
 fi
 
 version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Info.plist)
+build_number=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Info.plist)
 out=${1:-build/release}
 filename=Codex-Pulse-macOS-universal.pkg
 if $unsigned; then
@@ -25,6 +26,10 @@ if $unsigned; then
 else
   : "${PULSE_APPLICATION_IDENTITY:?Set PULSE_APPLICATION_IDENTITY to the Developer ID Application signing identity.}"
   : "${PULSE_INSTALLER_IDENTITY:?Set PULSE_INSTALLER_IDENTITY to the Developer ID Installer signing identity.}"
+  if [[ ! $version =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ || ! $build_number =~ ^[1-9][0-9]*$ ]]; then
+    echo "Expected a three-part release version and a positive integer build number in Info.plist." >&2
+    exit 1
+  fi
 fi
 notary_profile=${PULSE_NOTARY_PROFILE:-codex-pulse-notary}
 
@@ -92,6 +97,13 @@ if ! $unsigned; then
   xcrun stapler staple "$package"
   xcrun stapler validate "$package"
   pkgutil --check-signature "$package"
+  checksum=$(shasum -a 256 "$package")
+  printf '{"version":"%s","build":%s,"sha256":"%s"}\n' \
+    "$version" "$build_number" "${checksum%% *}" > "$work/Codex-Pulse-update.json"
 fi
 mv -f "$package" "$out/$filename"
 echo "Built $out/$filename"
+if ! $unsigned; then
+  mv -f "$work/Codex-Pulse-update.json" "$out/Codex-Pulse-update.json"
+  echo "Built $out/Codex-Pulse-update.json"
+fi

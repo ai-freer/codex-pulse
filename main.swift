@@ -113,6 +113,7 @@ final class Controller: NSObject, NSApplicationDelegate {
   let catalog = Catalog(), routeLog = DesktopRoute(), paneFocus = PaneFocus()
   var panel: Panel!, host: NSHostingView<Meter>!, tray: NSStatusItem!
   let events = WindowEvents()
+  let updates = UpdateChecker()
   var timer: Timer?, pendingGeometry: Timer?, loading = false, lastGeometry = Date.distantPast
   var visibleTarget: Target?, displayedID: String?
   var trackedTarget: Target?, dragging = false
@@ -170,6 +171,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     let about = menu.addItem(
       withTitle: "About Codex Pulse", action: #selector(showAbout), keyEquivalent: "")
     about.target = self
+    menu.addItem(updates.menuItem)
     menu.addItem(.separator())
     let reset = menu.addItem(
       withTitle: "Reset to Bottom Right", action: #selector(resetPosition), keyEquivalent: "")
@@ -222,6 +224,7 @@ final class Controller: NSObject, NSApplicationDelegate {
   }
 
   @objc func focusChanged() {
+    DispatchQueue.main.async { [weak self] in self?.updates.checkAutomatically() }
     timer?.invalidate()
     timer = nil
     guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.openai.codex" else {
