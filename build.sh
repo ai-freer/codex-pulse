@@ -24,7 +24,7 @@ compile() {
 universal=0
 if [[ ${2:-} == --universal ]]; then universal=1; fi
 compile "$bundle/Contents/MacOS/CodexPulse" *.swift
-compile "$bundle/Contents/Helpers/CodexPulseLauncher" Launcher/main.swift
+compile "$bundle/Contents/Helpers/CodexPulseLauncher" Launcher/main.swift UpdatePackage.swift
 signing=(--force --sign "${PULSE_APPLICATION_IDENTITY:--}")
 if [[ -n ${PULSE_APPLICATION_IDENTITY:-} ]]; then
   signing+=(--options runtime --timestamp)

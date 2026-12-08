@@ -4,6 +4,7 @@ struct PulseUpdate {
   let version: String
   let build: Int?
   let downloadURL: URL
+  let sha256: String?
 
   var displayVersion: String {
     build.map { "\(version) (\($0))" } ?? version
@@ -13,7 +14,7 @@ struct PulseUpdate {
 enum ReleaseUpdates {
   private static let latestRelease = URL(string: "https://api.github.com/repos/ai-freer/codex-pulse/releases/latest")!
   private static let downloads = URL(string: "https://github.com/ai-freer/codex-pulse/releases/download/")!
-  private static let packageName = "Codex-Pulse-macOS-universal.pkg"
+  private static let packageName = UpdatePackage.filename
   private static let manifestName = "Codex-Pulse-update.json"
 
   private struct Version: Comparable {
@@ -71,17 +72,25 @@ enum ReleaseUpdates {
     }
     let releaseDownloads = downloads.appendingPathComponent(release.tagName, isDirectory: true)
     let packageURL = releaseDownloads.appendingPathComponent(packageName)
+    let checksum = package.digest.flatMap { digest -> String? in
+      guard digest.hasPrefix("sha256:") else { return nil }
+      let value = String(digest.dropFirst("sha256:".count))
+      guard value.utf8.count == 64,
+            value.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) })
+      else { return nil }
+      return value
+    }
     guard assets.contains(where: { $0.name == manifestName }) else {
       // Older releases provide a version tag and a signed installer.
-      return latest > installed ? PulseUpdate(version: version, build: nil, downloadURL: packageURL) : nil
+      return latest > installed
+        ? PulseUpdate(version: version, build: nil, downloadURL: packageURL, sha256: checksum) : nil
     }
     let manifest = try decoder.decode(
       Manifest.self, from: await data(at: releaseDownloads.appendingPathComponent(manifestName), session: session))
-    guard manifest.version == version, manifest.build > 0, manifest.sha256.count == 64,
-          package.digest == "sha256:\(manifest.sha256)"
+    guard manifest.version == version, manifest.build > 0, manifest.sha256 == checksum
     else { throw CheckError.invalidRelease }
     guard latest > installed || manifest.build > installedBuild else { return nil }
-    return PulseUpdate(version: version, build: manifest.build, downloadURL: packageURL)
+    return PulseUpdate(version: version, build: manifest.build, downloadURL: packageURL, sha256: manifest.sha256)
   }
 
   private static func data(at url: URL, session: URLSession) async throws -> Data {
@@ -104,6 +113,9 @@ final class UpdateChecker: NSObject {
   private var checking = false
   private var reportResult = false
   private var pendingUpdate: PulseUpdate?
+  private var updatePanel: NSPanel?
+  private var progressMessage: NSTextField?
+  private var installer: Process?
   private let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
   private let build = Int(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
 
@@ -140,6 +152,7 @@ final class UpdateChecker: NSObject {
   }
 
   private func check(manual: Bool) {
+    guard updatePanel == nil else { return }
     reportResult = reportResult || manual
     guard !checking else { return }
     checking = true
@@ -176,7 +189,7 @@ final class UpdateChecker: NSObject {
   }
 
   private func showPendingUpdate() {
-    guard let update = pendingUpdate, NSApp.modalWindow == nil,
+    guard let update = pendingUpdate, updatePanel == nil, NSApp.modalWindow == nil,
           NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.openai.codex" else { return }
     showUpdate(update)
   }
@@ -186,12 +199,117 @@ final class UpdateChecker: NSObject {
     prefs.set(update.displayVersion, forKey: lastPromptKey)
     let alert = NSAlert()
     alert.messageText = "Codex Pulse \(update.displayVersion) is available"
-    alert.informativeText = "Download the macOS installer, then open it to upgrade."
-    alert.addButton(withTitle: "Download Update")
+    alert.informativeText = "Pulse will download the update, install it, and restart."
+    alert.addButton(withTitle: "Update & Restart")
     alert.addButton(withTitle: "Later").keyEquivalent = "\u{1b}"
     if run(alert) == .alertFirstButtonReturn {
-      NSWorkspace.shared.open(update.downloadURL)
+      installUpdate(update)
     }
+  }
+
+  private func installUpdate(_ update: PulseUpdate) {
+    guard updatePanel == nil else { return }
+    guard Bundle.main.bundleURL.resolvingSymlinksInPath().path
+            == UpdatePackage.installedApp.resolvingSymlinksInPath().path else {
+      showMessage("Couldn’t update Codex Pulse", detail: "Install Pulse in ~/Applications to use in-app updates.")
+      return
+    }
+    guard let checksum = update.sha256 else {
+      showMessage("Couldn’t verify the update", detail: "GitHub did not provide an installer checksum for this release.")
+      return
+    }
+    showUpdateProgress()
+    menuItem.title = "Downloading Update…"
+    Task { @MainActor [weak self] in
+      guard let self else { return }
+      do {
+        let directory = try await self.downloadUpdate(from: update.downloadURL)
+        do {
+          let worker = directory.appendingPathComponent("CodexPulseUpdateInstaller")
+          let helper = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/CodexPulseLauncher")
+          try FileManager.default.copyItem(at: helper, to: worker)
+          let process = Process()
+          let readiness = Pipe()
+          process.executableURL = worker
+          process.standardOutput = readiness
+          readiness.fileHandleForReading.readabilityHandler = { handle in
+            let data = handle.availableData
+            handle.readabilityHandler = nil
+            guard data == UpdatePackage.readyToInstall else { return }
+            DispatchQueue.main.async { NSApp.terminate(nil) }
+          }
+          process.arguments = [
+            "--install-update", update.version, update.build.map(String.init) ?? "", checksum,
+            self.version, String(self.build),
+          ]
+          process.terminationHandler = { [weak self] result in
+            let interrupted = result.terminationReason == .uncaughtSignal
+            DispatchQueue.main.async {
+              self?.finishInstallation()
+              if interrupted {
+                self?.showMessage("Update interrupted", detail: "Check for updates to try again.")
+              }
+            }
+          }
+          self.progressMessage?.stringValue = "Verifying and installing the update…"
+          self.menuItem.title = "Installing Update…"
+          try process.run()
+          self.installer = process
+        } catch {
+          try? FileManager.default.removeItem(at: directory)
+          throw error
+        }
+      } catch {
+        self.finishInstallation()
+        self.showMessage("Couldn’t update Codex Pulse", detail: error.localizedDescription)
+      }
+    }
+  }
+
+  private func downloadUpdate(from url: URL) async throws -> URL {
+    let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 60)
+    let (downloaded, response) = try await URLSession.shared.download(for: request)
+    let files = FileManager.default
+    defer { try? files.removeItem(at: downloaded) }
+    guard let response = response as? HTTPURLResponse, response.statusCode == 200 else {
+      throw UpdateInstallationError(reason: "GitHub couldn’t provide the installer. Try checking for updates again.")
+    }
+    let directory = files.temporaryDirectory.appendingPathComponent(UpdatePackage.stagingPrefix + UUID().uuidString)
+    try files.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+    do {
+      try files.moveItem(at: downloaded, to: directory.appendingPathComponent(UpdatePackage.filename))
+      return directory
+    } catch {
+      try? files.removeItem(at: directory)
+      throw error
+    }
+  }
+
+  private func showUpdateProgress() {
+    let frame = NSRect(x: 0, y: 0, width: 330, height: 86)
+    let panel = NSPanel(contentRect: frame, styleMask: [.titled, .nonactivatingPanel],
+                        backing: .buffered, defer: false)
+    panel.title = "Updating Codex Pulse"
+    panel.hidesOnDeactivate = false
+    let indicator = NSProgressIndicator(frame: NSRect(x: 20, y: 34, width: 18, height: 18))
+    indicator.style = .spinning
+    indicator.startAnimation(nil)
+    let message = NSTextField(labelWithString: "Downloading the update…")
+    message.frame = NSRect(x: 48, y: 32, width: 262, height: 22)
+    panel.contentView?.addSubview(indicator)
+    panel.contentView?.addSubview(message)
+    progressMessage = message
+    updatePanel = panel
+    panel.center()
+    panel.orderFrontRegardless()
+  }
+
+  private func finishInstallation() {
+    updatePanel?.orderOut(nil)
+    updatePanel = nil
+    progressMessage = nil
+    installer = nil
+    menuItem.title = Self.checkTitle
   }
 
   private func showMessage(_ title: String, detail: String) {

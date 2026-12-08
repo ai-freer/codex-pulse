@@ -45,9 +45,17 @@ unload_launcher() {
   fi
 }
 
-if [[ "${1:-}" == --uninstall ]]; then
+stop_pulse() {
   unload_launcher
-  if [[ -x "$launcher" ]]; then "$launcher" --quit; fi
+  if [[ -x "$launcher" ]] && ! "$launcher" --quit; then
+    if [[ -f "$plist" ]]; then launchctl bootstrap "$domain" "$plist" || true; fi
+    echo "Codex Pulse did not exit. Try the installation again." >&2
+    return 1
+  fi
+}
+
+if [[ "${1:-}" == --uninstall ]]; then
+  stop_pulse
   rm -f "$plist"
   rm -rf "$app"
   echo "Codex Pulse was uninstalled. Your preferences were kept."
@@ -84,9 +92,12 @@ plutil -insert KeepAlive -bool true "$new_plist"
 plutil -lint "$new_plist"
 
 if [[ -f "$plist" ]]; then cp "$plist" "$staging/previous.plist"; fi
-unload_launcher
-if [[ -x "$launcher" ]]; then "$launcher" --quit; fi
-if [[ -d "$app" ]]; then mv "$app" "$staging/previous.app"; fi
+stop_pulse
+if [[ -d "$app" ]] && ! mv "$app" "$staging/previous.app"; then
+  if [[ -f "$plist" ]]; then launchctl bootstrap "$domain" "$plist" || true; fi
+  echo "Could not move the existing Codex Pulse app." >&2
+  exit 1
+fi
 
 if ! mv "$staging/Codex Pulse.app" "$app" ||
    ! mv "$new_plist" "$plist" ||

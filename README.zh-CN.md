@@ -39,7 +39,7 @@ git clone https://github.com/ai-freer/codex-pulse.git && ./codex-pulse/install.s
 
 ### 更新或卸载
 
-在 Pulse 的菜单栏菜单中选择 **Check for Updates…** 可立即检查。Pulse 运行期间也会每天向 GitHub 检查一次，发现新版后会在 Codex 切到前台时提示下载。如果 Pulse 已退出，会在下次启动时补查到期的更新。
+在 Pulse 的菜单栏菜单中选择 **Check for Updates…** 可立即检查。Pulse 运行期间也会每天向 GitHub 检查一次，发现新版后会在 Codex 切到前台时提示。如果 Pulse 已退出，会在下次启动时补查到期的更新。点击 **Update & Restart** 后，Pulse 会在应用内下载并校验安装包，安装完成后自动重启。
 
 使用安装包的用户可双击新版安装包更新。源码安装的用户可在克隆的目录里运行 `git pull && ./install.sh` 更新。运行 `./install.sh --uninstall` 可停止已安装的启动助手并移除应用和登录项。卸载保留 Pulse 的偏好设置。
 

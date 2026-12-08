@@ -39,9 +39,9 @@ If macOS blocks the launcher, check **System Settings → General → Login Item
 
 ### Update or uninstall
 
-Choose **Check for Updates…** from the Pulse menu bar menu to check immediately. Pulse also checks GitHub once a day while running and offers the download when Codex is in the foreground. If Pulse is closed, it checks the next time it runs and a check is due.
+Choose **Check for Updates…** from the Pulse menu bar menu to check immediately. Pulse also checks GitHub once a day while running and prompts when Codex is in the foreground. If Pulse is closed, it checks the next time it runs and a check is due. Choose **Update & Restart** to download and verify the installer inside Pulse, install it, and restart Pulse automatically.
 
-To update a package installation, run the newer release package. From a source clone, run `git pull && ./install.sh` to update, or `./install.sh --uninstall` to stop the installed launcher and remove the app and login item. Uninstall preserves Pulse preferences.
+You can also update by running the newer release package. From a source clone, run `git pull && ./install.sh` to update, or `./install.sh --uninstall` to stop the installed launcher and remove the app and login item. Uninstall preserves Pulse preferences.
 
 ## Use the overlay
 
