@@ -167,7 +167,10 @@ final class Controller: NSObject, NSApplicationDelegate {
     tray.button?.image = NSImage(
       systemSymbolName: "waveform.path.ecg", accessibilityDescription: "Codex Pulse")
     let menu = NSMenu()
-    menu.addItem(withTitle: "Codex Pulse", action: nil, keyEquivalent: "")
+    let about = menu.addItem(
+      withTitle: "About Codex Pulse", action: #selector(showAbout), keyEquivalent: "")
+    about.target = self
+    menu.addItem(.separator())
     let reset = menu.addItem(
       withTitle: "Reset to Bottom Right", action: #selector(resetPosition), keyEquivalent: "")
     reset.target = self
@@ -272,6 +275,11 @@ final class Controller: NSObject, NSApplicationDelegate {
       let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
       _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
     }
+  }
+
+  @objc func showAbout() {
+    NSApp.activate()
+    NSApp.orderFrontStandardAboutPanel(nil)
   }
 
   @objc func openAccessibilitySettings() {
