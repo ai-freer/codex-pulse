@@ -322,6 +322,7 @@ final class Catalog {
     switch pane {
     case .side(let title):
       return (sideID(parent:parent,title:title).flatMap { session(id:$0) },"Side")
+    case .unresolvedTab: return (nil,"Waiting")
     case .main,.unavailable: return (session(id:parent),"Main")
     case .single: return (session(id:parent),"Current chat")
     }

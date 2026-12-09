@@ -4,7 +4,7 @@ import Foundation
 /// logs its local route when its browser sidebar follows a navigation.
 final class DesktopRoute {
   enum State: Equatable {
-    case waiting, missingLog, chat(String)
+    case waiting, missingLog, chat(String), chatGPT
 
     var threadID: String? {
       if case .chat(let id) = self { return id }
@@ -19,7 +19,7 @@ final class DesktopRoute {
   private var inspected = Date.distantPast
   private var offset: UInt64 = 0
   private var partial = Data()
-  private var threadID: String?
+  private var selection: State = .waiting
 
   init(logs: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
     "Library/Logs/com.openai.codex")) {
@@ -31,7 +31,7 @@ final class DesktopRoute {
       process = pid
       file = nil
       logDisappeared = false
-      threadID = nil
+      selection = .waiting
       inspected = .distantPast
       offset = 0
       partial.removeAll()
@@ -75,7 +75,7 @@ final class DesktopRoute {
     } catch {
       guard Self.isMissing(error) else { return .waiting }
       self.file = nil
-      threadID = nil
+      selection = .waiting
       offset = 0
       partial.removeAll()
       inspected = .distantPast
@@ -87,12 +87,12 @@ final class DesktopRoute {
     if end < offset {
       offset = 0
       partial.removeAll()
-      threadID = nil
+      selection = .waiting
     }
     if end > offset, (try? h.seek(toOffset: offset)) != nil {
       read(h, end: end)
     }
-    return threadID.map(State.chat) ?? .waiting
+    return selection
   }
 
   private static func isMissing(_ error: Error) -> Bool {
@@ -114,17 +114,31 @@ final class DesktopRoute {
           let route = String(decoding: line, as: UTF8.self).split(separator: " ").first {
             $0.hasPrefix("ownerRoutePath=")
           }
-          threadID = route.flatMap { token in
-            let raw = token.dropFirst("ownerRoutePath=".count)
-            guard raw.hasPrefix("/local/"), let route = URLComponents(string: String(raw)),
-              route.queryItems?.contains(where: { $0.name == "hostId" && $0.value != "local" }) != true
-            else { return nil }
-            return UUID(uuidString: String(route.path.dropFirst("/local/".count)))?.uuidString.lowercased()
-          }
+          selection = route.map { Self.selection(for: String($0.dropFirst("ownerRoutePath=".count))) }
+            ?? .waiting
         }
         partial.removeSubrange(...newline)
       }
       if partial.count > 1_048_576 { partial.removeAll() }
     }
+  }
+
+  private static func selection(for raw: String) -> State {
+    guard raw.hasPrefix("/"), let route = URLComponents(string: raw), route.host == nil
+    else { return .waiting }
+    let path = route.path.split(separator: "/", omittingEmptySubsequences: false)
+    if path.count == 3, path[1] == "local",
+      route.queryItems?.contains(where: { $0.name == "hostId" && $0.value != "local" }) != true,
+      let id = UUID(uuidString: String(path[2])) {
+      return .chat(id.uuidString.lowercased())
+    }
+    // ChatGPT uses the same conversation routes in Chat and Work. A local-chatgpt
+    // ID is the provisional route before the conversation receives its server ID.
+    let isChatGPT = (path.count == 3 && path[1] == "c") ||
+      (path.count == 5 && path[1] == "g" && !path[2].isEmpty && path[3] == "c")
+    guard isChatGPT, let slug = path.last else { return .waiting }
+    let prefix = "local-chatgpt:"
+    let id = slug.hasPrefix(prefix) ? slug.dropFirst(prefix.count) : slug
+    return UUID(uuidString: String(id)) == nil ? .waiting : .chatGPT
   }
 }

@@ -155,6 +155,14 @@ struct DetailsCard: View {
           .font(.system(size: 11))
           .foregroundStyle(Tone.ink)
           .fixedSize(horizontal: false, vertical: true)
+      } else if data.isChatGPTConversation {
+        Label("ChatGPT metrics unavailable", systemImage: "info.circle")
+          .font(.system(size: 11.5, weight: .semibold))
+          .foregroundStyle(Tone.amber)
+        Text("Pulse reads speed, context, and cache from local Codex session logs. Metrics are available for local conversations in Codex mode.")
+          .font(.system(size: 11))
+          .foregroundStyle(Tone.ink2)
+          .fixedSize(horizontal: false, vertical: true)
       } else {
         header(u)
         bento(u, level: level)

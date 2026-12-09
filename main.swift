@@ -10,6 +10,7 @@ final class Display: ObservableObject {
   @Published var title = ""
   @Published var source = "Connecting"
   @Published var navigationLogMissing = false
+  var isChatGPTConversation: Bool { source == "ChatGPT" }
   @Published var expanded = false {
     didSet { if !expanded { detailed = false } }
   }
@@ -33,16 +34,20 @@ struct Meter: View {
       }
       HStack(spacing: 0) {
         HStack(spacing: 5) {
-          Circle().fill(data.source == "Waiting" ? Color.orange : Color.mint).frame(
+          Circle().fill(data.source == "Waiting" || data.isChatGPTConversation ? Color.orange : Color.mint).frame(
             width: 5, height: 5)
-          if data.source != "Current chat" {
-            Text(data.source)
+          if data.isChatGPTConversation {
+            Text("ChatGPT · No metrics")
+          } else {
+            if data.source != "Current chat" {
+              Text(data.source)
+            }
+            Text((u.speed.map { String(format: "%.1f", $0) } ?? "—") + " tok/s")
+            Text("·").foregroundStyle(.secondary)
+            Text("Ctx " + (u.context.map { String(format: "%.0f%%", $0) } ?? "—"))
+            Text("·").foregroundStyle(.secondary)
+            Text("Cache " + pct(u.cache))
           }
-          Text((u.speed.map { String(format: "%.1f", $0) } ?? "—") + " tok/s")
-          Text("·").foregroundStyle(.secondary)
-          Text("Ctx " + (u.context.map { String(format: "%.0f%%", $0) } ?? "—"))
-          Text("·").foregroundStyle(.secondary)
-          Text("Cache " + pct(u.cache))
         }.font(.system(size: 11, weight: .medium)).monospacedDigit().padding(.horizontal, 7)
           .frame(height: 21).contentShape(Rectangle())
           .overlay(PillInput(data: data))
@@ -328,7 +333,8 @@ final class Controller: NSObject, NSApplicationDelegate {
       let id = route.threadID
       let logMissing = route == .missingLog
       let pane = id.map { paneFocus.selection(pid:target.pid,route:$0) } ?? .unavailable
-      let (session,source) = catalog.focusedSession(parent:id,pane:pane)
+      let (session, label) = catalog.focusedSession(parent:id,pane:pane)
+      let source = route == .chatGPT ? "ChatGPT" : label
       let usage = session.map { reader.read($0.path) } ?? Usage()
       DispatchQueue.main.async { [self] in
         loading = false
@@ -392,6 +398,7 @@ if CommandLine.arguments.contains("--probe") {
   let route = target.flatMap { $0.singleWindow ? DesktopRoute().update(pid: $0.pid) : nil }
   let routedID = route?.threadID
   if case .missingLog? = route { print("Codex navigation log missing") }
+  if case .chatGPT? = route { print("ChatGPT conversation: local usage metrics unavailable") }
   let pane = routedID.flatMap { id in target.map { PaneFocus().selection(pid:$0.pid,route:id) } } ?? .unavailable
   let (selected,label) = catalog.focusedSession(parent:routedID,pane:pane)
   if let session = selected {
