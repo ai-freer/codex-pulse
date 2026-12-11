@@ -2,13 +2,13 @@
 
 English · [简体中文](README.zh-CN.md)
 
-Codex Pulse is a small, unofficial macOS overlay for the Codex desktop app. The strip shows reply speed, context use, and prompt-cache hit rate. Click it for a details card with bar charts: current context (new, cache write, cached, left), turn latency, step and turn output (thinking vs. text), session input and output totals, and usage limits with reset countdowns.
+Codex Pulse is a small, unofficial macOS overlay for the Codex desktop app. The strip shows reply speed, context use, and prompt-cache hit rate. Hover over it to see a details card with bar charts: current context (new, cache write, cached, left), turn latency, step and turn output (thinking vs. text), session input and output totals, and usage limits with reset countdowns.
 
 **[Download for macOS](https://github.com/ai-freer/codex-pulse/releases/latest/download/Codex-Pulse-macOS-universal.pkg)**
 
 ## Preview
 
-Click the strip for an overview, select **Details** for the full breakdown, then click the strip again to return to its default compact state.
+Hover over the strip for an overview and select **Details** for the full breakdown. Move the pointer away from both the strip and the card to return to the compact strip after a short delay.
 
 | Overview | Full details | Compact strip (default) |
 | :---: | :---: | :---: |
@@ -45,7 +45,7 @@ You can also update by running the newer release package. From a source clone, r
 
 ## Use the overlay
 
-- Click the strip to toggle details. The interface uses English.
+- Hover over the strip to see the overview. The interface uses English.
 - Drag it to a fixed screen position. Click **↘** to resume automatic alignment at the lower-right corner of the Codex window. After you move or resize Codex, Pulse updates its position and stays within the usable area of the display.
 - **tok/s** estimates the generation speed of the latest completed reply. **Ctx** uses the latest request's input tokens and context window. **Cache** is the session's cumulative cached-input share. Missing metrics show **—**.
 - **Waiting** means Pulse cannot identify the current chat. Open the overview for recovery instructions if the Codex navigation log is missing. Otherwise, switch between chats in a single Codex window to refresh the selection. **Side** with blank metrics means a split chat could not be matched uniquely.

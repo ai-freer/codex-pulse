@@ -52,7 +52,7 @@ struct Meter: View {
           .frame(height: 21).contentShape(Rectangle())
           .overlay(PillInput(data: data))
           .accessibilityLabel("Codex Pulse usage details")
-          .help("Show usage details · " + data.source)
+          .help("Hover to show usage details · " + data.source)
         Divider().frame(height: 11)
         Button(action: { data.snap() }) {
           Image(systemName: "arrow.down.right")
@@ -104,9 +104,36 @@ final class DragSurface: NSView {
     window?.setFrameOrigin(CGPoint(x: origin.x + p.x - start.x, y: origin.y + p.y - start.y))
   }
   override func mouseUp(with event: NSEvent) {
-    if dragged { data.dragEnded() } else { data.toggle() }
+    if dragged { data.dragEnded() }
   }
 }
+
+final class MeterHost: NSHostingView<Meter> {
+  private var hoverArea: NSTrackingArea?
+  var pointerChanged: () -> Void = {}
+
+  override func updateTrackingAreas() {
+    super.updateTrackingAreas()
+    guard hoverArea == nil else { return }
+    // Track the strip, the expanded card, and the gap between them as one area.
+    let area = NSTrackingArea(
+      rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+      owner: self, userInfo: nil)
+    addTrackingArea(area)
+    hoverArea = area
+  }
+
+  override func mouseEntered(with event: NSEvent) {
+    if event.trackingArea === hoverArea { pointerChanged() }
+    else { super.mouseEntered(with: event) }
+  }
+
+  override func mouseExited(with event: NSEvent) {
+    if event.trackingArea === hoverArea { pointerChanged() }
+    else { super.mouseExited(with: event) }
+  }
+}
+
 final class Panel: NSPanel {
   override var canBecomeKey: Bool { false }
   override var canBecomeMain: Bool { false }
@@ -116,10 +143,11 @@ final class Controller: NSObject, NSApplicationDelegate {
   let data = Display(), placement = Placement(), reader = LogReader()
   let queue = DispatchQueue(label: "CodexPulse.metrics", qos: .utility)
   let catalog = Catalog(), routeLog = DesktopRoute(), paneFocus = PaneFocus()
-  var panel: Panel!, host: NSHostingView<Meter>!, tray: NSStatusItem!
+  var panel: Panel!, host: MeterHost!, tray: NSStatusItem!
   let events = WindowEvents()
   let updates = UpdateChecker()
   var timer: Timer?, pendingGeometry: Timer?, loading = false, lastGeometry = Date.distantPast
+  private var hoverCloseTimer: Timer?
   var visibleTarget: Target?, displayedID: String?
   var trackedTarget: Target?, dragging = false
   static let snapInterval: TimeInterval = 300
@@ -146,10 +174,12 @@ final class Controller: NSObject, NSApplicationDelegate {
     panel.level = .floating
     panel.hidesOnDeactivate = false
     panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-    host = NSHostingView(rootView: Meter(data: data))
+    host = MeterHost(rootView: Meter(data: data))
+    host.pointerChanged = { [weak self] in self?.updateHover() }
     panel.contentView = host
     data.toggle = { [weak self] in
       guard let self else { return }
+      self.cancelHoverClose()
       self.data.expanded.toggle()
       self.layout()
     }
@@ -162,12 +192,16 @@ final class Controller: NSObject, NSApplicationDelegate {
       manualPoint = NSPoint(x: point[0], y: point[1])
     }
     data.snap = { [weak self] in self?.resetPosition() }
-    data.dragBegan = { [weak self] in self?.dragging = true }
+    data.dragBegan = { [weak self] in
+      self?.dragging = true
+      self?.cancelHoverClose()
+    }
     data.dragEnded = { [weak self] in
       guard let self else { return }
       manualPoint = NSPoint(x: panel.frame.maxX, y: panel.frame.minY)
       dragging = false
       layout()
+      updateHover()
     }
     tray = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     tray.button?.image = NSImage(
@@ -236,9 +270,7 @@ final class Controller: NSObject, NSApplicationDelegate {
       pendingGeometry?.invalidate()
       pendingGeometry = nil
       events.detach()
-      panel.orderOut(nil)
-      visibleTarget = nil
-      data.expanded = false
+      hidePanel()
       return
     }
     updateGeometry()
@@ -316,14 +348,39 @@ final class Controller: NSObject, NSApplicationDelegate {
     show(target)
   }
   func hidePanel() {
+    cancelHoverClose()
+    visibleTarget = nil
     panel.orderOut(nil)
     data.expanded = false
-    visibleTarget = nil
   }
   func show(_ target: Target) {
     visibleTarget = target
     layout()
     if !panel.isVisible { panel.orderFrontRegardless() }
+  }
+  private func updateHover() {
+    guard panel.isVisible, visibleTarget != nil, !dragging else { return }
+    if panel.frame.contains(NSEvent.mouseLocation) {
+      cancelHoverClose()
+      if !data.expanded {
+        data.expanded = true
+        layout()
+      }
+    } else if data.expanded, hoverCloseTimer == nil {
+      let timer = Timer(timeInterval: 0.25, repeats: false) { [weak self] _ in
+        guard let self else { return }
+        self.hoverCloseTimer = nil
+        guard !self.panel.frame.contains(NSEvent.mouseLocation) else { return }
+        self.data.expanded = false
+        self.layout()
+      }
+      hoverCloseTimer = timer
+      RunLoop.main.add(timer, forMode: .common)
+    }
+  }
+  private func cancelHoverClose() {
+    hoverCloseTimer?.invalidate()
+    hoverCloseTimer = nil
   }
   func poll() {
     guard let target = visibleTarget, !loading else { return }
@@ -344,10 +401,8 @@ final class Controller: NSObject, NSApplicationDelegate {
           displayedID != session?.id || data.usage != usage || data.source != source
             || data.title != title || data.navigationLogMissing != logMissing
         else { return }
-        if logMissing {
+        if logMissing || displayedID != session?.id {
           data.detailed = false
-        } else if !data.navigationLogMissing && displayedID != session?.id {
-          data.expanded = false
         }
         displayedID = session?.id
         data.navigationLogMissing = logMissing
