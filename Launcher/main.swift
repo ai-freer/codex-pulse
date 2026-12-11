@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 import os
 
 let workspace = NSWorkspace.shared
@@ -8,6 +9,15 @@ let pulseURL = URL(fileURLWithPath: CommandLine.arguments[0])
   .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
   .resolvingSymlinksInPath()
 let logger = Logger(subsystem: pulseBundleID, category: "Launcher")
+
+if CommandLine.arguments.dropFirst().first == "--background-status" {
+  guard CommandLine.arguments.count == 3 else { exit(1) }
+  let plist = URL(fileURLWithPath: CommandLine.arguments[2])
+  if SMAppService.statusForLegacyPlist(at: plist) == .requiresApproval {
+    print("requires-approval")
+  }
+  exit(0)
+}
 
 if CommandLine.arguments.dropFirst().first == "--install-update" {
   func installUpdate() -> Int32 {
