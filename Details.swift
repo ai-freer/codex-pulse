@@ -31,6 +31,33 @@ enum Tone {
   static let slate = Color.dyn(0x94A3B8, 0x64748B)
   static let amber = Color.dyn(0xD97706, 0xFBBF24)
   static let rose = Color.dyn(0xE11D48, 0xFB7185)
+  static let contextWarning = Color.dyn(0xB45309, 0xFBBF24)
+  static let contextCritical = Color.dyn(0xDC2626, 0xF87171)
+}
+
+struct ContextDisplay {
+  let percentage: String
+  let color: Color?
+  let weight: Font.Weight
+
+  init(_ usage: Usage) {
+    // Match the warning level to the whole percentage visible in both views.
+    let rounded = usage.context?.rounded()
+    percentage = rounded.map { String(format: "%.0f%%", $0) } ?? "—"
+    if usage.compacted {
+      color = Tone.emerald
+      weight = .semibold
+    } else if let rounded, rounded >= 90 {
+      color = Tone.contextCritical
+      weight = .bold
+    } else if let rounded, rounded >= 75 {
+      color = Tone.contextWarning
+      weight = .semibold
+    } else {
+      color = nil
+      weight = .medium
+    }
+  }
 }
 
 func tok(_ n: Int?) -> String {
@@ -141,8 +168,7 @@ struct DetailsCard: View {
   @ObservedObject var data: Display
   var body: some View {
     let u = data.usage
-    let ctx = u.context ?? 0
-    let level = ctx >= 90 ? Tone.rose : ctx >= 75 ? Tone.amber : Tone.brand
+    let context = ContextDisplay(u)
     VStack(alignment: .leading, spacing: 9) {
       if data.navigationLogMissing {
         Label("Codex navigation log missing", systemImage: "exclamationmark.triangle")
@@ -165,8 +191,8 @@ struct DetailsCard: View {
           .fixedSize(horizontal: false, vertical: true)
       } else {
         header(u)
-        bento(u, level: level)
-        contextBar(u, level: level)
+        bento(u, context: context)
+        contextBar(u, level: context.color ?? Tone.brand)
         if data.detailed { details(u) }
         footer(u)
         if !u.limits.isEmpty {
@@ -282,7 +308,7 @@ struct DetailsCard: View {
     }
   }
 
-  func bento(_ u: Usage, level: Color) -> some View {
+  func bento(_ u: Usage, context: ContextDisplay) -> some View {
     HStack(spacing: 0) {
       cell(
         "Speed", value: (u.speed ?? u.e2e).map { String(format: "%.1f", $0) } ?? "—", unit: "t/s",
@@ -292,8 +318,8 @@ struct DetailsCard: View {
           : "E2E " + (u.e2e.map { String(format: "%.1f", $0) } ?? "—"))
       divider
       cell(
-        "Context Window", value: u.context.map { String(format: "%.0f%%", $0) } ?? "—",
-        unit: u.compacted ? "est." : nil, color: u.compacted ? Tone.emerald : level,
+        "Context Window", value: context.percentage,
+        unit: u.compacted ? "est." : nil, color: context.color ?? Tone.brand,
         sub: u.compacted
           ? "Compacted"
           : "Left " + tok(u.window.flatMap { w in u.input.map { max(0, w - $0) } }) + " / "

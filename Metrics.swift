@@ -237,7 +237,10 @@ private final class Cursor {
         usage.cacheWrite = last["cache_write_input_tokens"]
         usage.output = last["output_tokens"]
         usage.reasoning = last["reasoning_output_tokens"]
-        usage.compacted = false
+        usage.window = info["model_context_window"] as? Int
+        if let input = usage.input, input > 0, usage.context != nil {
+          usage.compacted = false
+        }
         if last["input_tokens"] == 0, let estimate = last["total_tokens"], estimate > 0 {
           usage.compacted = true
           usage.input = estimate
@@ -245,7 +248,6 @@ private final class Cursor {
           usage.cacheWrite = nil
         }
         usage.includesReasoning = info["last_usage_includes_reasoning"] as? Bool ?? true
-        usage.window = info["model_context_window"] as? Int
         let total = info["total_token_usage"] as? [String: Int]
         usage.totalIn = total?["input_tokens"]
         usage.totalCached = total?["cached_input_tokens"]

@@ -44,7 +44,13 @@ struct Meter: View {
             }
             Text((u.speed.map { String(format: "%.1f", $0) } ?? "—") + " tok/s")
             Text("·").foregroundStyle(.secondary)
-            Text("Ctx " + (u.context.map { String(format: "%.0f%%", $0) } ?? "—"))
+            let context = ContextDisplay(u)
+            if u.compacted {
+              Text("Ctx Compacted").foregroundColor(context.color).fontWeight(context.weight)
+            } else {
+              let value = Text(context.percentage).foregroundColor(context.color).fontWeight(context.weight)
+              Text("Ctx \(value)")
+            }
             Text("·").foregroundStyle(.secondary)
             Text("Cache " + pct(u.cache))
           }
