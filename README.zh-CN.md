@@ -60,4 +60,4 @@ Pulse 读取本机的 Codex 导航日志、会话索引和 JSONL 记录。用量
 
 ## 许可证
 
-Codex Pulse 采用 [MIT 许可证](LICENSE)。
+Codex Pulse 采用 [MIT + NO CLAUDE 许可证（MITNC-1.0）](LICENSE)（`SPDX-License-Identifier: LicenseRef-MITNC-1.0`）。MITNC v1.0 的规范文本也可在 [the-shop/mitnc v1.0 LICENSE](https://github.com/the-shop/mitnc/blob/v1.0/LICENSE) 查看。
