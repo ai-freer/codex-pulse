@@ -60,4 +60,4 @@ When publishing a signed package built by `packaging/build-package.sh`, attach t
 
 ## License
 
-Codex Pulse is licensed under the [MIT License](LICENSE).
+Codex Pulse is licensed under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE) (`SPDX-License-Identifier: LicenseRef-MITNC-1.0`). The license text is also published at [MITNC v1.0](https://github.com/the-shop/mitnc/blob/v1.0/LICENSE).
